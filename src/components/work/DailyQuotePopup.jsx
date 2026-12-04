@@ -2,20 +2,21 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Heart, Quote, Sparkles, X } from "lucide-react";
-import { getDailyQuote, setDailyQuoteLiked } from "../../lib/dailyQuoteApi";
-import { dailyQuotePopupKey } from "../../lib/dailyQuoteSession";
+import { getDailyQuote, setDailyQuoteDismissed, setDailyQuoteLiked } from "../../lib/dailyQuoteApi";
 import toast from "../../lib/toast";
 
-export default function DailyQuotePopup({ employeeId }) {
+export default function DailyQuotePopup({ userId }) {
   const client = useQueryClient();
   const dialogRef = useRef(null);
   const closeRef = useRef(null);
+  const closeTimerRef = useRef(null);
   const [open, setOpen] = useState(false);
+  const [rendered, setRendered] = useState(false);
   const [copied, setCopied] = useState(false);
   const quoteQuery = useQuery({
-    queryKey: ["daily-quote", employeeId],
+    queryKey: ["daily-quote", userId],
     queryFn: getDailyQuote,
-    enabled: !!employeeId,
+    enabled: !!userId,
     staleTime: 60_000,
     refetchInterval: 5 * 60_000,
     refetchOnWindowFocus: true,
@@ -24,16 +25,20 @@ export default function DailyQuotePopup({ employeeId }) {
   const quote = quoteQuery.data;
 
   useEffect(() => {
-    if (!quote?.quote_date || !employeeId) return;
-    const key = dailyQuotePopupKey(employeeId, quote.quote_date);
-    try {
-      if (sessionStorage.getItem(key)) return;
-      sessionStorage.setItem(key, "shown");
-    } catch { /* Show once for this mount if session storage is unavailable. */ }
-    // Open after the signed-in employee's persisted quote has loaded.
-    // oxlint-disable-next-line react/set-state-in-effect
-    setOpen(true);
-  }, [employeeId, quote?.quote_date]);
+    if (!quote?.quote_date || quote.dismissed_at) return;
+    setRendered(true);
+    const frame = window.requestAnimationFrame(() => setOpen(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, [quote?.quote_date, quote?.dismissed_at]);
+
+  useEffect(() => () => window.clearTimeout(closeTimerRef.current), []);
+
+  const closePopup = () => {
+    if (!quote || !open) return;
+    setOpen(false);
+    closeTimerRef.current = window.setTimeout(() => setRendered(false), 220);
+    dismissMutation.mutate({ quoteDate: quote.quote_date, dismissed: true });
+  };
 
   useEffect(() => {
     if (!open) return undefined;
@@ -45,7 +50,7 @@ export default function DailyQuotePopup({ employeeId }) {
     const onKeyDown = (event) => {
       if (event.key === "Escape") {
         event.stopPropagation();
-        setOpen(false);
+        closePopup();
         return;
       }
       if (event.key !== "Tab") return;
@@ -65,17 +70,33 @@ export default function DailyQuotePopup({ employeeId }) {
   const likeMutation = useMutation({
     mutationFn: ({ quoteDate, liked }) => setDailyQuoteLiked(quoteDate, liked),
     onMutate: async ({ liked }) => {
-      await client.cancelQueries({ queryKey: ["daily-quote", employeeId] });
-      const previous = client.getQueryData(["daily-quote", employeeId]);
-      client.setQueryData(["daily-quote", employeeId], (current) => current ? { ...current, liked } : current);
+      await client.cancelQueries({ queryKey: ["daily-quote", userId] });
+      const previous = client.getQueryData(["daily-quote", userId]);
+      client.setQueryData(["daily-quote", userId], (current) => current ? { ...current, liked } : current);
       return { previous };
     },
     onError: (error, _variables, context) => {
-      if (context?.previous) client.setQueryData(["daily-quote", employeeId], context.previous);
+      if (context?.previous) client.setQueryData(["daily-quote", userId], context.previous);
       toast.error(error.message);
     },
-    onSuccess: (savedQuote) => client.setQueryData(["daily-quote", employeeId], savedQuote),
-    onSettled: () => client.invalidateQueries({ queryKey: ["daily-quote", employeeId] }),
+    onSuccess: (savedQuote) => client.setQueryData(["daily-quote", userId], savedQuote),
+    onSettled: () => client.invalidateQueries({ queryKey: ["daily-quote", userId] }),
+  });
+
+  const dismissMutation = useMutation({
+    mutationFn: ({ quoteDate, dismissed }) => setDailyQuoteDismissed(quoteDate, dismissed),
+    onMutate: async ({ dismissed }) => {
+      await client.cancelQueries({ queryKey: ["daily-quote", userId] });
+      const previous = client.getQueryData(["daily-quote", userId]);
+      client.setQueryData(["daily-quote", userId], (current) => current ? { ...current, dismissed_at: dismissed ? new Date().toISOString() : null } : current);
+      return { previous };
+    },
+    onError: (error, _variables, context) => {
+      if (context?.previous) client.setQueryData(["daily-quote", userId], context.previous);
+      toast.error(`Could not save this dismissal: ${error.message}`);
+    },
+    onSuccess: (savedQuote) => client.setQueryData(["daily-quote", userId], savedQuote),
+    onSettled: () => client.invalidateQueries({ queryKey: ["daily-quote", userId] }),
   });
 
   const copyQuote = async () => {
@@ -90,15 +111,15 @@ export default function DailyQuotePopup({ employeeId }) {
     }
   };
 
-  if (!open || !quote || typeof document === "undefined") return null;
+  if (!rendered || !quote || typeof document === "undefined") return null;
   const dateLabel = new Date(`${quote.quote_date}T00:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/80 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
-      <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="daily-quote-dialog-title" aria-describedby="daily-quote-dialog-text" tabIndex={-1} className="relative my-auto w-full max-w-xl overflow-hidden rounded-3xl border border-sky-300/25 bg-gradient-to-br from-[#172B4A] via-[#121E34] to-[#0E1729] shadow-[0_30px_100px_rgba(0,0,0,0.65)]">
+    <div className={`fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/80 p-4 backdrop-blur-sm transition-opacity duration-200 ${open ? "opacity-100" : "opacity-0"}`} onMouseDown={(event) => { if (event.target === event.currentTarget) closePopup(); }}>
+      <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="daily-quote-dialog-title" aria-describedby="daily-quote-dialog-text" tabIndex={-1} className={`relative my-auto w-full max-w-xl overflow-hidden rounded-3xl border border-sky-300/25 bg-gradient-to-br from-[#172B4A] via-[#121E34] to-[#0E1729] shadow-[0_30px_100px_rgba(0,0,0,0.65)] transition-[opacity,transform] duration-200 ease-out ${open ? "scale-100 opacity-100" : "scale-95 opacity-0"}`}>
         <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-blue-400/15 blur-3xl" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 left-8 h-56 w-56 rounded-full bg-cyan-400/10 blur-3xl" />
-        <button ref={closeRef} type="button" onClick={() => setOpen(false)} aria-label="Close daily quote" className="absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/5 text-slate-300 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"><X size={18} /></button>
+        <button ref={closeRef} type="button" onClick={closePopup} aria-label="Close daily quote" className="absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/5 text-slate-300 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"><X size={18} /></button>
 
         <div className="relative px-6 pb-6 pt-8 text-center sm:px-10 sm:pb-9 sm:pt-10">
           <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-sky-300/25 bg-sky-300/10 text-sky-200"><Sparkles size={22} aria-hidden="true" /></span>
@@ -119,7 +140,7 @@ export default function DailyQuotePopup({ employeeId }) {
             <button type="button" onClick={copyQuote} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 text-sm font-semibold text-slate-200 transition hover:border-sky-300/40 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300">
               {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />} {copied ? "Copied" : "Copy quote"}
             </button>
-            <button type="button" onClick={() => setOpen(false)} className="inline-flex min-h-11 basis-full items-center justify-center rounded-xl bg-blue-600 px-5 text-sm font-bold text-white transition hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 sm:basis-auto">Continue to QUADE Connect</button>
+            <button type="button" onClick={closePopup} className="inline-flex min-h-11 basis-full items-center justify-center rounded-xl bg-blue-600 px-5 text-sm font-bold text-white transition hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 sm:basis-auto">Continue to QUADE Connect</button>
           </div>
           <p className="mt-4 text-[11px] text-slate-500">Your quote stays with you for today.</p>
         </div>

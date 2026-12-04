@@ -157,7 +157,7 @@ export default function AppLayout() {
           <Outlet />
         </div>
       </main>
-      {me?.role === "employee" && <DailyQuotePopup employeeId={me.id} />}
+      {me && <DailyQuotePopup userId={me.id} />}
       {me && <QUADEAssist me={me} />}
       <ToastHost />
     </div>

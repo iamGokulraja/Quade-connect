@@ -25,3 +25,8 @@ export const setDailyQuoteLiked = (quoteDate, liked) => dailyQuoteRequest("/like
   method: "PATCH",
   body: JSON.stringify({ quote_date: quoteDate, liked }),
 });
+
+export const setDailyQuoteDismissed = (quoteDate, dismissed = true) => dailyQuoteRequest("/dismiss", {
+  method: "PATCH",
+  body: JSON.stringify({ quote_date: quoteDate, dismissed }),
+});

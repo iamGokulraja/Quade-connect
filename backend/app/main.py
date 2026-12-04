@@ -81,16 +81,16 @@ async def _daily_user_id(token: str) -> str:
     if not user_id:
         raise HTTPException(status_code=401, detail="Sign in again to view your daily quote.")
     try:
-        employee = await _client.get(
-            f"{config.SUPABASE_URL}/rest/v1/rpc/daily_quotes_is_employee",
+        active_user = await _client.get(
+            f"{config.SUPABASE_URL}/rest/v1/rpc/daily_quotes_is_active_user",
             headers=_daily_headers(token),
         )
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail="Could not verify employee access.") from exc
-    if employee.status_code >= 400:
+        raise HTTPException(status_code=502, detail="Could not verify account access.") from exc
+    if active_user.status_code >= 400:
         raise HTTPException(status_code=503, detail="Daily quotes are not configured yet. Apply the daily quotes database migration.")
-    if employee.json() is not True:
-        raise HTTPException(status_code=403, detail="Daily quotes are available to active employee accounts.")
+    if active_user.json() is not True:
+        raise HTTPException(status_code=403, detail="Daily quotes are available to active signed-in accounts.")
     return str(user_id)
 
 
@@ -124,8 +124,8 @@ async def _quote_for_day(user_id: str, quote_date: date, token: str) -> dict:
         "daily_employee_quotes",
         token,
         params={
-            "select": "id,employee_id,quote_date,quote_id,quote_text,author,source,liked,created_at",
-            "employee_id": f"eq.{user_id}",
+            "select": "id,user_id,quote_date,quote_id,quote_text,author,source,liked,dismissed_at,created_at",
+            "user_id": f"eq.{user_id}",
             "quote_date": f"eq.{quote_date.isoformat()}",
             "limit": "1",
         },
@@ -149,7 +149,7 @@ async def daily_quote(request: Request):
             token,
             params={
                 "select": "quote_id",
-                "employee_id": f"eq.{user_id}",
+                "user_id": f"eq.{user_id}",
                 "and": f"(quote_date.gte.{(today - timedelta(days=30)).isoformat()},quote_date.lt.{today.isoformat()})",
                 "order": "quote_date.desc",
                 "limit": "30",
@@ -200,6 +200,31 @@ async def like_daily_quote(body: LikeDailyQuote, request: Request):
         "rpc/daily_quote_set_liked",
         token,
         json={"p_quote_date": body.quote_date.isoformat(), "p_liked": body.liked},
+    )
+    assigned = await _quote_for_day(user_id, body.quote_date, token)
+    if not assigned:
+        raise HTTPException(status_code=404, detail="Today's quote was not found.")
+    return JSONResponse(assigned, headers={"Cache-Control": "private, no-store"})
+
+
+class DismissDailyQuote(BaseModel):
+    quote_date: date
+    dismissed: bool = True
+
+
+@app.patch("/api/daily-quote/dismiss")
+async def dismiss_daily_quote(body: DismissDailyQuote, request: Request):
+    token = bearer(request.headers.get("authorization"))
+    if not token:
+        raise HTTPException(status_code=401, detail="Sign in required.")
+    user_id = await _daily_user_id(token)
+    if body.quote_date != _quote_date():
+        raise HTTPException(status_code=409, detail="Only today's quote can be dismissed.")
+    await _daily_db_request(
+        "POST",
+        "rpc/daily_quote_set_dismissed",
+        token,
+        json={"p_quote_date": body.quote_date.isoformat(), "p_dismissed": body.dismissed},
     )
     assigned = await _quote_for_day(user_id, body.quote_date, token)
     if not assigned:

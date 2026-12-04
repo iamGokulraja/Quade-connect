@@ -16,6 +16,7 @@ import { useChatUnread } from "../hooks/chat";
 import { useMyProfile } from "../hooks/profile";
 import Avatar from "../components/spotlight/Avatar";
 import QUADEAssist from "../components/QUADEAssist";
+import DailyQuotePopup from "../components/work/DailyQuotePopup";
 
 // Sidebar item: a muted icon that lights up (glowing tile + accent bar) on the page you are in.
 const linkCls = ({ isActive }) =>
@@ -156,6 +157,7 @@ export default function AppLayout() {
           <Outlet />
         </div>
       </main>
+      {me?.role === "employee" && <DailyQuotePopup employeeId={me.id} />}
       {me && <QUADEAssist me={me} />}
       <ToastHost />
     </div>

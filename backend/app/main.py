@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from . import config
-from .daily_quotes import choose_quote, get_quote_pool
+from .daily_quotes import get_quote_pool, quote_candidates
 from .rules import ALLOWED_METHODS, bearer, path_allowed, response_headers, upstream_headers
 
 app = FastAPI(title="QUADE Connect API", docs_url=None, redoc_url=None)
@@ -95,6 +95,7 @@ async def _daily_user_id(token: str) -> str:
 
 
 async def _daily_db_request(method: str, path: str, token: str, **kwargs) -> httpx.Response:
+    allow_quote_conflict = kwargs.pop("allow_quote_conflict", False)
     assert _client is not None
     try:
         response = await _client.request(
@@ -106,6 +107,13 @@ async def _daily_db_request(method: str, path: str, token: str, **kwargs) -> htt
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail="Daily quote storage is unavailable.") from exc
     if response.status_code >= 400:
+        if allow_quote_conflict and response.status_code == 400:
+            try:
+                error = response.json()
+                if error.get("code") == "P0001" and error.get("message") == "QUOTE_ALREADY_USED":
+                    return response
+            except (ValueError, AttributeError):
+                pass
         raise HTTPException(status_code=503, detail="Could not save or load your daily quote. Check the database migration and try again.")
     return response
 
@@ -150,24 +158,27 @@ async def daily_quote(request: Request):
         recent_ids = {str(row["quote_id"]) for row in recent_response.json() if row.get("quote_id") is not None}
         assert _client is not None
         pool, source = await get_quote_pool(_client)
-        selected = choose_quote(pool, recent_ids)
-        await _daily_db_request(
-            "POST",
-            "rpc/daily_quote_assign",
-            token,
-            json={
-                "p_quote_id": selected["quote_id"],
-                "p_quote_text": selected["quote_text"],
-                "p_author": selected["author"],
-                "p_source": source,
-                "p_quote_date": today.isoformat(),
-            },
-        )
+        for selected in quote_candidates(pool, recent_ids):
+            result = await _daily_db_request(
+                "POST",
+                "rpc/daily_quote_assign",
+                token,
+                allow_quote_conflict=True,
+                json={
+                    "p_quote_id": selected["quote_id"],
+                    "p_quote_text": selected["quote_text"],
+                    "p_author": selected["author"],
+                    "p_source": source,
+                    "p_quote_date": today.isoformat(),
+                },
+            )
+            if result.status_code < 400:
+                break
         # The RPC is idempotent; read its canonical row in case another login
         # assigned today's quote at the same time.
         assigned = await _quote_for_day(user_id, today, token)
     if not assigned:
-        raise HTTPException(status_code=503, detail="Your daily quote could not be assigned. Please try again.")
+        raise HTTPException(status_code=503, detail="No unused daily quote is available right now. Please try again later.")
     return JSONResponse(assigned, headers={"Cache-Control": "private, no-store"})
 
 

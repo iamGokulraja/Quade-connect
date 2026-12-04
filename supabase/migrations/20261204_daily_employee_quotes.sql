@@ -60,6 +60,18 @@ begin
     raise exception 'Quote details are incomplete.' using errcode = '22023';
   end if;
 
+  -- Serialize assignments for the same day so each employee receives a different quote.
+  perform pg_advisory_xact_lock(hashtext('daily_employee_quotes'), hashtext(p_quote_date::text));
+  select * into v_quote from public.daily_employee_quotes
+  where employee_id = auth.uid() and quote_date = p_quote_date;
+  if found then return v_quote; end if;
+  if exists (
+    select 1 from public.daily_employee_quotes
+    where quote_date = p_quote_date and quote_id = trim(p_quote_id)
+  ) then
+    raise exception 'QUOTE_ALREADY_USED' using errcode = 'P0001';
+  end if;
+
   insert into public.daily_employee_quotes(employee_id, quote_date, quote_id, quote_text, author, source)
   values (auth.uid(), p_quote_date, trim(p_quote_id), trim(p_quote_text), trim(p_author), trim(p_source))
   on conflict (employee_id, quote_date) do nothing

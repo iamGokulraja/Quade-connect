@@ -4,6 +4,7 @@ import { supabase } from "../lib/supabaseClient";
 import { useNavigate } from "react-router-dom";
 import { queryClient } from "../lib/queryClient";
 import { ROLE_HOME } from "../lib/constants";
+import { clearDailyQuotePopupFlags } from "../lib/dailyQuoteSession";
 
 import {
   ArrowRight,
@@ -63,6 +64,8 @@ function Login() {
       if (profileError || !profile) {
         throw new Error("Unable to find your user profile.");
       }
+
+      if (profile.role === "employee") clearDailyQuotePopupFlags(data.user.id);
 
       if (profile.onboarding_completed === false) {
         navigate("/onboarding", { replace: true });

@@ -75,3 +75,11 @@ async def get_quote_pool(client: httpx.AsyncClient) -> tuple[list[dict[str, Any]
 def choose_quote(pool: list[dict[str, Any]], recent_ids: set[str]) -> dict[str, Any]:
     fresh = [quote for quote in pool if quote["quote_id"] not in recent_ids]
     return random.choice(fresh or pool)
+
+
+def quote_candidates(pool: list[dict[str, Any]], recent_ids: set[str]) -> list[dict[str, Any]]:
+    """Randomize the order while preferring quotes this employee has not seen recently."""
+    fresh = [quote for quote in pool if quote["quote_id"] not in recent_ids]
+    candidates = fresh or list(pool)
+    random.shuffle(candidates)
+    return candidates

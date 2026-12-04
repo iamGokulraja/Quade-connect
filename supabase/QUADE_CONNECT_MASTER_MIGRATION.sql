@@ -839,6 +839,9 @@ begin
   -- Keep historical formula version if updating an existing review; otherwise use active formula
   select * into v_old_review from public.qc_pdf_reviews where revision_id = p_revision_id;
   if found then
+    if v_old_review.status <> 'draft' then
+      raise exception 'This revision has a finalized QC decision and cannot be edited. Upload a new revision after rework.';
+    end if;
     v_formula_id := v_old_review.formula_version_id;
   else
     select id into v_formula_id from public.qc_formula_versions where is_active = true order by version_number desc limit 1;
@@ -967,8 +970,11 @@ declare
   v_rev public.qc_pdf_revisions%rowtype;
   v_qc_rec record;
 begin
-  select * into v_pdf from public.qc_pdfs where id = p_pdf_id;
+  select * into v_pdf from public.qc_pdfs where id = p_pdf_id for update;
   if not found then raise exception 'PDF not found.'; end if;
+  if v_pdf.latest_status = 'approved' then
+    raise exception 'This PDF is already approved. Uploading another revision is not allowed.';
+  end if;
   if not public.qc_can_access_project(v_pdf.project_id) then
     raise exception 'You do not have permission to upload revisions for this project.';
   end if;

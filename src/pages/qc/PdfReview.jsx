@@ -31,7 +31,7 @@ export default function PdfReview() {
   const { data: drawings = [] } = useQcDrawings();
   const { data: pdfs = [] } = useQcPdfs();
   const { data: revisions = [], isLoading } = useQcRevisions();
-  const { data: reviews = [] } = useQcPdfReviews();
+  const { data: reviews = [], isLoading: reviewsLoading } = useQcPdfReviews();
   const { savePdfReview } = useQcMutations();
 
   const canReview = ["qc", "admin"].includes(me?.role);
@@ -46,6 +46,13 @@ export default function PdfReview() {
   const selectedDrawing = useMemo(() => drawings.find((d) => d.id === selectedRevision?.drawing_id) || null, [drawings, selectedRevision]);
   const selectedProject = useMemo(() => projects.find((p) => p.id === selectedRevision?.project_id) || null, [projects, selectedRevision]);
   const existingReview = useMemo(() => reviews.find((r) => r.revision_id === selectedRevisionId) || null, [reviews, selectedRevisionId]);
+  const decisionLocked = ["submitted", "rework_requested", "approved"].includes(existingReview?.status);
+  const canEditReview = canReview && !decisionLocked && !reviewsLoading;
+  const finalDecisionText = existingReview?.status === "approved"
+    ? `QC approved ${selectedRevision?.revision_code}. Its grade and error counts are locked.`
+    : existingReview?.status === "rework_requested"
+      ? `Rework was requested for ${selectedRevision?.revision_code}. Its review is locked; assess the corrected upload as a new revision.`
+      : `QC submitted the review for ${selectedRevision?.revision_code}. Its grade and error counts are locked.`;
 
   const reviewFormula = useMemo(() => {
     if (existingReview?.formula_version_id) {
@@ -144,7 +151,7 @@ export default function PdfReview() {
     <div key={cat.key} className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#0D172A] px-3 py-2">
       <span className="text-sm text-slate-200">{cat.label}</span>
       <div className="flex items-center gap-1">
-        {canReview && (
+        {canEditReview && (
           <button type="button" onClick={() => stepCount(cat.key, -1)} className="grid h-7 w-7 place-items-center rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-800">
             <Minus size={13} />
           </button>
@@ -152,12 +159,12 @@ export default function PdfReview() {
         <input
           type="text"
           inputMode="numeric"
-          disabled={!canReview}
+          disabled={!canEditReview}
           className="w-14 rounded-lg border border-slate-700 bg-[#111C32] py-1 text-center font-mono text-sm font-semibold text-white outline-none focus:border-blue-500"
           value={counts[cat.key]}
           onChange={(e) => setCounts((prev) => ({ ...prev, [cat.key]: e.target.value }))}
         />
-        {canReview && (
+        {canEditReview && (
           <button type="button" onClick={() => stepCount(cat.key, 1)} className="grid h-7 w-7 place-items-center rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-800">
             <Plus size={13} />
           </button>
@@ -266,8 +273,10 @@ export default function PdfReview() {
                     <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">{calc.error}</div>
                   )}
 
+                  {decisionLocked && <div role="status" className={`rounded-xl border p-3 text-sm ${existingReview.status === "rework_requested" ? "border-amber-500/25 bg-amber-500/10 text-amber-100" : "border-emerald-500/25 bg-emerald-500/10 text-emerald-100"}`}><strong>Review locked.</strong> {finalDecisionText}</div>}
+
                   <Field label="Total PDF Pages">
-                    <input type="number" min="1" step="1" disabled={!canReview} className={inputCls} value={pageCount} onChange={(e) => setPageCount(e.target.value)} />
+                    <input type="number" min="1" step="1" disabled={!canEditReview} className={inputCls} value={pageCount} onChange={(e) => setPageCount(e.target.value)} />
                   </Field>
 
                   {/* Group 1: Basic Errors */}
@@ -295,10 +304,10 @@ export default function PdfReview() {
                   )}
 
                   <Field label="Remarks / Rework Notes">
-                    <textarea className={inputCls} rows={2} disabled={!canReview} placeholder="Optional notes for the CAD engineer..." value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+                    <textarea className={inputCls} rows={2} disabled={!canEditReview} placeholder="Optional notes for the CAD engineer..." value={remarks} onChange={(e) => setRemarks(e.target.value)} />
                   </Field>
 
-                  {canReview && (
+                  {canEditReview && (
                     <>
                       <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-700 bg-[#0D172A] px-3 py-2 text-xs text-slate-300 hover:border-blue-500">
                         <Upload size={14} className="text-blue-400" />

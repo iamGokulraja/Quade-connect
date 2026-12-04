@@ -185,12 +185,13 @@ export default function ProjectDrawings({ project, me, tasks = [], canUpload = t
                       )}
 
                       <div className="mt-3 flex flex-wrap items-center gap-2">
-                        {canUpload && (
+                        {canUpload && p.latest_status !== "approved" && (
                           <button onClick={() => setSheet({ pdf: p, drawingId: p.drawing_id, revisions: revs })}
                             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${needsRework ? "bg-red-600 text-white hover:bg-red-700" : "border border-slate-600 text-slate-200 hover:bg-slate-800"}`}>
                             <Upload size={14} /> Upload {nextRevisionCode(revs)}
                           </button>
                         )}
+                        {p.latest_status === "approved" && <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-200"><CheckCircle2 size={14} /> Approved · revisions closed</span>}
                         {latest?.storage_path && <OpenPdf path={latest.storage_path} />}
                         {latest && (
                           <Link to={`${base}/reviews?revision=${latest.id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300">
@@ -279,6 +280,7 @@ function UploadSheet({ sheet, project, me, drawings, tasks, skipChecklist, creat
   const [busy, setBusy] = useState(false);
   const [detected, setDetected] = useState(false);
   const code = revision ? nextRevisionCode(sheet.revisions) : "Rev-A1";
+  const approvedRevision = revision && sheet.pdf.latest_status === "approved";
 
   // detect the page count as soon as the file is known
   useEffect(() => {
@@ -294,6 +296,7 @@ function UploadSheet({ sheet, project, me, drawings, tasks, skipChecklist, creat
 
   const submit = async (e) => {
     e.preventDefault();
+    if (approvedRevision) return toast.error("This PDF is approved. Start a new PDF if another drawing is needed.");
     if (!file || !ticked) return;
     const n = Number(pages);
     if (!Number.isInteger(n) || n < 1) return toast.error("Pages must be a whole number, 1 or more.");
@@ -328,7 +331,7 @@ function UploadSheet({ sheet, project, me, drawings, tasks, skipChecklist, creat
   return (
     <Modal title={revision ? `Upload ${code}` : "Send PDF to QC"} subtitle={revision ? sheet.pdf.file_name : project.name} onClose={busy ? () => {} : onClose}
       footer={<><button type="button" className={btnGhost} onClick={onClose} disabled={busy}>Cancel</button>
-        <button type="submit" form="pw-upload" className={btnPrimary} disabled={busy || !file || !ticked}>{busy ? (pct > 0 && pct < 100 ? `Uploading ${pct}%…` : "Sending…") : `Send ${code} to QC`}</button></>}>
+        <button type="submit" form="pw-upload" className={btnPrimary} disabled={busy || approvedRevision || !file || !ticked}>{busy ? (pct > 0 && pct < 100 ? `Uploading ${pct}%…` : "Sending…") : `Send ${code} to QC`}</button></>}>
       <form id="pw-upload" onSubmit={submit} className="space-y-4">
         <div className="rounded-xl border border-slate-700 bg-[#0D172A] p-3 text-sm">
           {file ? (

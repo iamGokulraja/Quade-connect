@@ -65,6 +65,8 @@ export default function PdfReview() {
   const [counts, setCounts] = useState(emptyCounts);
   const [remarks, setRemarks] = useState("");
   const [markedFile, setMarkedFile] = useState(null);
+  const [pendingMarkedUrl, setPendingMarkedUrl] = useState("");
+  const [previewSource, setPreviewSource] = useState("revision");
   const [zoom, setZoom] = useState(100);
   const [fullscreen, setFullscreen] = useState(false);
 
@@ -81,12 +83,30 @@ export default function PdfReview() {
       setRemarks("");
     }
     setMarkedFile(null);
+    setPreviewSource("revision");
   }, [selectedRevisionId, existingReview?.id]);
+
+  useEffect(() => {
+    if (!markedFile) {
+      // Clear the previous browser-managed preview when the selection is removed.
+      // oxlint-disable-next-line react/set-state-in-effect
+      setPendingMarkedUrl("");
+      return undefined;
+    }
+    const url = URL.createObjectURL(markedFile);
+    // Keep the browser-managed preview URL in state and revoke it when this file changes.
+    // oxlint-disable-next-line react/set-state-in-effect
+    setPendingMarkedUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [markedFile]);
 
   const calc = useMemo(() => calculatePdfMetrics({ pageCount, counts, formula: reviewFormula }), [pageCount, counts, reviewFormula]);
 
   const pdfUrl = useSignedFileUrl("qc-pdfs", selectedRevision?.storage_path);
   const markedUpUrl = useSignedFileUrl("qc-pdfs", selectedRevision?.marked_up_storage_path);
+  const markupPreviewUrl = pendingMarkedUrl || markedUpUrl;
+  const activePreviewUrl = previewSource === "markup" && markupPreviewUrl ? markupPreviewUrl : pdfUrl;
+  const activePreviewTitle = previewSource === "markup" && markupPreviewUrl ? "QC marked-up PDF" : `${selectedRevision?.revision_code || "Revision"} original PDF`;
 
   const basicList = ERROR_CATEGORIES.filter((c) => (reviewFormula?.basic_categories || []).includes(c.key));
   const criticalList = ERROR_CATEGORIES.filter((c) => !(reviewFormula?.basic_categories || []).includes(c.key));
@@ -222,26 +242,36 @@ export default function PdfReview() {
                     <span className="px-1.5 text-xs text-slate-300">{zoom}%</span>
                     <button onClick={() => setZoom((z) => Math.min(200, z + 15))} className="rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:bg-slate-800"><ZoomIn size={15} /></button>
                     <button onClick={() => setFullscreen((f) => !f)} className="rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:bg-slate-800"><Maximize2 size={15} /></button>
-                    {pdfUrl && (
-                      <a href={pdfUrl} target="_blank" rel="noreferrer" download className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-blue-300 hover:bg-slate-700">
-                        <Download size={14} /> Open in Bluebeam
+                    {activePreviewUrl && (
+                      <a href={activePreviewUrl} target="_blank" rel="noreferrer" download className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-blue-300 hover:bg-slate-700">
+                        <Download size={14} /> Open PDF
                       </a>
                     )}
                   </div>
                 }
               >
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-[#0D172A] px-4 py-3">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-200">Choose a PDF to inspect</p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">The original upload stays unchanged; QC annotations are a separate file.</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2" role="tablist" aria-label="PDF to preview">
+                    <button type="button" role="tab" aria-selected={previewSource === "revision"} onClick={() => setPreviewSource("revision")} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${previewSource === "revision" ? "border-blue-500/50 bg-blue-500/15 text-blue-200" : "border-slate-700 text-slate-400 hover:text-white"}`}>
+                      Original · {selectedRevision.revision_code}
+                    </button>
+                    <button type="button" role="tab" aria-selected={previewSource === "markup"} disabled={!markupPreviewUrl} onClick={() => setPreviewSource("markup")} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${previewSource === "markup" ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-200" : "border-slate-700 text-slate-400 enabled:hover:text-white"}`}>
+                      QC marked-up copy{pendingMarkedUrl ? " · selected" : markedUpUrl ? "" : " · none attached"}
+                    </button>
+                  </div>
+                </div>
+                {markedFile && <p className="border-b border-emerald-500/20 bg-emerald-500/5 px-4 py-2 text-xs text-emerald-200">Ready to attach for the engineer: <strong>{markedFile.name}</strong>. It will be stored alongside the original revision.</p>}
                 <div className="h-[600px] overflow-auto bg-[#090F1E] p-3">
-                  {pdfUrl ? (
-                    <iframe title="PDF Viewer" src={`${pdfUrl}#toolbar=1&navpanes=1`} className="h-full rounded-lg border border-slate-800 bg-white" style={{ width: `${zoom}%`, minWidth: "100%" }} />
+                  {activePreviewUrl ? (
+                    <iframe title={activePreviewTitle} src={`${activePreviewUrl}#toolbar=1&navpanes=1`} className="h-full rounded-lg border border-slate-800 bg-white" style={{ width: `${zoom}%`, minWidth: "100%" }} />
                   ) : (
                     <Empty icon={FileText} title="No PDF attached to this revision" text="You can still enter page count and error totals on the right." />
                   )}
                 </div>
-                {markedUpUrl && (
-                  <div className="border-t border-slate-800 px-4 py-2.5 text-xs">
-                    <a href={markedUpUrl} target="_blank" rel="noreferrer" className="text-emerald-400 hover:underline">Download Marked-up PDF</a>
-                  </div>
-                )}
               </Card>
             </div>
 
@@ -309,11 +339,24 @@ export default function PdfReview() {
 
                   {canEditReview && (
                     <>
-                      <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-700 bg-[#0D172A] px-3 py-2 text-xs text-slate-300 hover:border-blue-500">
-                        <Upload size={14} className="text-blue-400" />
-                        <span className="truncate">{markedFile ? markedFile.name : "Attach marked-up PDF (optional)"}</span>
-                        <input type="file" accept="application/pdf" className="hidden" onChange={(e) => setMarkedFile(e.target.files?.[0] || null)} />
-                      </label>
+                      <div className="rounded-xl border border-slate-700 bg-[#0D172A] p-3">
+                        <div className="flex items-start gap-2">
+                          <Upload size={15} className="mt-0.5 shrink-0 text-emerald-400" />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-semibold text-slate-100">QC annotated PDF for the engineer <span className="font-normal text-slate-500">(optional)</span></p>
+                            <p className="mt-1 text-[11px] leading-relaxed text-slate-400">Attach a separate marked-up copy to help explain rework. The original revision PDF remains available unchanged.</p>
+                            {markedFile && <p className="mt-2 truncate text-xs text-emerald-200">Selected: {markedFile.name}</p>}
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-600 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:border-emerald-500/50 hover:text-white">
+                                <Upload size={13} /> {markedFile ? "Choose another PDF" : "Choose marked-up PDF"}
+                                <input type="file" accept="application/pdf,.pdf" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f && (f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"))) { setMarkedFile(f); setPreviewSource("markup"); } else if (f) toast.error("Please choose a PDF file."); e.target.value = ""; }} />
+                              </label>
+                              {markedFile && <button type="button" onClick={() => setMarkedFile(null)} className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-400 hover:bg-slate-800 hover:text-white">Clear new selection</button>}
+                              {markedUpUrl && <button type="button" onClick={() => setPreviewSource("markup")} className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/10">View saved copy</button>}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
 
                       <div className="grid grid-cols-2 gap-2 pt-1">
                         <button onClick={() => handleSave("draft")} disabled={savePdfReview.isPending || !calc.valid} className={btnGhost}><Save size={15} /> Save Draft</button>

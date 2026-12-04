@@ -192,7 +192,8 @@ export default function ProjectDrawings({ project, me, tasks = [], canUpload = t
                           </button>
                         )}
                         {p.latest_status === "approved" && <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-200"><CheckCircle2 size={14} /> Approved · revisions closed</span>}
-                        {latest?.storage_path && <OpenPdf path={latest.storage_path} />}
+                        {latest?.storage_path && <OpenPdf path={latest.storage_path} label={`Original ${latest.revision_code || "PDF"}`} />}
+                        {latest?.marked_up_storage_path && <OpenPdf path={latest.marked_up_storage_path} label="QC marked-up copy" marked />}
                         {latest && (
                           <Link to={`${base}/reviews?revision=${latest.id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300">
                             Full QC feedback <ArrowRight size={12} />
@@ -254,7 +255,7 @@ function FolderCard({ active, onClick, name, total, approved, rework, all }) {
   );
 }
 
-function OpenPdf({ path }) {
+function OpenPdf({ path, label = "Open PDF", marked = false }) {
   const [busy, setBusy] = useState(false);
   const open = async () => {
     setBusy(true);
@@ -263,7 +264,7 @@ function OpenPdf({ path }) {
     if (error || !data?.signedUrl) return toast.error(error?.message || "Could not open the PDF.");
     window.open(data.signedUrl, "_blank", "noopener");
   };
-  return <button onClick={open} disabled={busy} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-300 hover:text-white"><ExternalLink size={13} /> Open PDF</button>;
+  return <button onClick={open} disabled={busy} className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${marked ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20" : "border-slate-700 bg-slate-900/50 text-slate-200 hover:border-blue-500/40 hover:text-white"}`}><ExternalLink size={13} /> {busy ? "Opening…" : label}</button>;
 }
 
 // One small sheet for both "new PDF" and "next revision". Everything is detected; the person only ticks the self-check.

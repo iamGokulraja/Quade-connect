@@ -7,6 +7,7 @@ import { fmtDate, groupBy, isOverdue, taskStats, topLevel } from "../../lib/util
 import { personName, useMe, useWorkData } from "../../hooks/queries";
 import { useScope } from "../../hooks/scope";
 import { Badge, Card, Empty, ErrorBox, Loading, Page, StatCard, StatGrid } from "../../components/ui";
+import DailyQuoteCard from "../../components/work/DailyQuoteCard";
 
 const COPY = {
   project_manager: ["Project Management", "Project Manager Dashboard", "Monitor the projects assigned to you and the teams working on them."],
@@ -47,6 +48,8 @@ export default function WorkDashboard() {
         <StatCard label="Not started" value={stats.pending} hint={`${stats.inProgress} working / in review`} loading={d.isLoading} tone="amber" />
         <StatCard label="Overdue" value={stats.overdue} loading={d.isLoading} tone="red" />
       </StatGrid>
+
+      {me.role === "employee" && <DailyQuoteCard employeeId={me.id} />}
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Card title="Projects" subtitle="Open a project to see its boards, tasks and who is working on what.">

@@ -38,6 +38,7 @@ SUPABASE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
 ALLOWED_ORIGINS = _list("ALLOWED_ORIGINS", "http://localhost:5173")
 REQUEST_TIMEOUT = float(os.getenv("REQUEST_TIMEOUT_SECONDS", "30"))
 MAX_BODY_BYTES = int(os.getenv("MAX_BODY_MB", "10")) * 1024 * 1024
+QUOTE_TIMEZONE = os.getenv("QUOTE_TIMEZONE", "Asia/Kolkata")
 
 
 def missing() -> list[str]:

@@ -1,0 +1,100 @@
+-- One persistent quote per employee and application day. Safe to apply once.
+create table if not exists public.daily_employee_quotes (
+  id uuid primary key default gen_random_uuid(),
+  employee_id uuid not null references public.profiles(id) on delete cascade,
+  quote_date date not null,
+  quote_id text not null,
+  quote_text text not null check (length(trim(quote_text)) > 0),
+  author text not null check (length(trim(author)) > 0),
+  source text not null check (length(trim(source)) > 0),
+  liked boolean not null default false,
+  created_at timestamptz not null default now(),
+  unique (employee_id, quote_date)
+);
+
+create index if not exists daily_employee_quotes_recent_idx
+  on public.daily_employee_quotes(employee_id, quote_date desc);
+
+alter table public.daily_employee_quotes enable row level security;
+revoke all on public.daily_employee_quotes from anon, authenticated;
+grant select on public.daily_employee_quotes to authenticated;
+
+create or replace function public.daily_quotes_is_employee()
+returns boolean
+language sql stable security definer
+set search_path = public
+set row_security = off
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = auth.uid() and role = 'employee' and coalesce(is_active, true)
+  );
+$$;
+revoke all on function public.daily_quotes_is_employee() from public, anon;
+grant execute on function public.daily_quotes_is_employee() to authenticated;
+
+drop policy if exists daily_employee_quotes_read_own on public.daily_employee_quotes;
+create policy daily_employee_quotes_read_own on public.daily_employee_quotes
+for select to authenticated
+using (employee_id = auth.uid() and public.daily_quotes_is_employee());
+
+create or replace function public.daily_quote_assign(
+  p_quote_id text,
+  p_quote_text text,
+  p_author text,
+  p_source text,
+  p_quote_date date
+) returns public.daily_employee_quotes
+language plpgsql security definer
+set search_path = public
+set row_security = off
+as $$
+declare
+  v_quote public.daily_employee_quotes%rowtype;
+begin
+  if auth.uid() is null or not public.daily_quotes_is_employee() then
+    raise exception 'Only an active employee can receive a daily quote.' using errcode = '42501';
+  end if;
+  if p_quote_id is null or trim(p_quote_id) = '' or p_quote_text is null or trim(p_quote_text) = ''
+     or p_author is null or trim(p_author) = '' or p_source is null or trim(p_source) = '' or p_quote_date is null then
+    raise exception 'Quote details are incomplete.' using errcode = '22023';
+  end if;
+
+  insert into public.daily_employee_quotes(employee_id, quote_date, quote_id, quote_text, author, source)
+  values (auth.uid(), p_quote_date, trim(p_quote_id), trim(p_quote_text), trim(p_author), trim(p_source))
+  on conflict (employee_id, quote_date) do nothing
+  returning * into v_quote;
+
+  if not found then
+    select * into v_quote from public.daily_employee_quotes
+    where employee_id = auth.uid() and quote_date = p_quote_date;
+  end if;
+  return v_quote;
+end;
+$$;
+revoke all on function public.daily_quote_assign(text, text, text, text, date) from public, anon;
+grant execute on function public.daily_quote_assign(text, text, text, text, date) to authenticated;
+
+create or replace function public.daily_quote_set_liked(p_quote_date date, p_liked boolean)
+returns public.daily_employee_quotes
+language plpgsql security definer
+set search_path = public
+set row_security = off
+as $$
+declare
+  v_quote public.daily_employee_quotes%rowtype;
+begin
+  if auth.uid() is null or not public.daily_quotes_is_employee() then
+    raise exception 'Only an active employee can update a daily quote.' using errcode = '42501';
+  end if;
+  update public.daily_employee_quotes set liked = p_liked
+  where employee_id = auth.uid() and quote_date = p_quote_date
+  returning * into v_quote;
+  if not found then
+    raise exception 'Daily quote not found.' using errcode = 'P0002';
+  end if;
+  return v_quote;
+end;
+$$;
+revoke all on function public.daily_quote_set_liked(date, boolean) from public, anon;
+grant execute on function public.daily_quote_set_liked(date, boolean) to authenticated;

@@ -9,6 +9,21 @@ import {
 import { Check, ChevronDown, FolderKanban, Search, UserRound } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 
+function managerPickerPlacement(anchor) {
+  if (!anchor) return null;
+  const rect = anchor.getBoundingClientRect();
+  const gap = 8;
+  const padding = 12;
+  const below = window.innerHeight - rect.bottom - gap - padding;
+  const above = rect.top - gap - padding;
+  const openAbove = below < 280 && above > below;
+  const maxHeight = Math.max(120, Math.min(380, openAbove ? above : below));
+  const width = Math.min(rect.width, window.innerWidth - padding * 2);
+  const left = Math.max(padding, Math.min(rect.left, window.innerWidth - width - padding));
+  const top = openAbove ? Math.max(padding, rect.top - gap - maxHeight) : rect.bottom + gap;
+  return { left, top, width, maxHeight, openAbove };
+}
+
 function ClientSubmissions() {
   const queryClient = useQueryClient();
   const internalProjectsRef = useRef(null);
@@ -40,19 +55,7 @@ function ClientSubmissions() {
   useEffect(() => {
     if (!managerPickerOpen) return undefined;
     const updatePosition = () => {
-      const anchor = managerPickerButtonRef.current;
-      if (!anchor) return;
-      const rect = anchor.getBoundingClientRect();
-      const gap = 8;
-      const viewportPadding = 12;
-      const below = window.innerHeight - rect.bottom - gap - viewportPadding;
-      const above = rect.top - gap - viewportPadding;
-      const openAbove = below < 250 && above > below;
-      const maxHeight = Math.max(120, Math.min(440, openAbove ? above : below));
-      const width = Math.min(rect.width, window.innerWidth - viewportPadding * 2);
-      const left = Math.max(viewportPadding, Math.min(rect.left, window.innerWidth - width - viewportPadding));
-      const top = openAbove ? Math.max(viewportPadding, rect.top - gap - maxHeight) : rect.bottom + gap;
-      setManagerPickerPosition({ left, top, width, maxHeight });
+      setManagerPickerPosition(managerPickerPlacement(managerPickerButtonRef.current));
     };
     updatePosition();
     window.addEventListener("resize", updatePosition);
@@ -413,7 +416,7 @@ function ClientSubmissions() {
 
   return (
     <>
-      <main className="min-h-screen bg-[#0B1120] p-5 text-white md:p-8">
+      <main className="client-submissions-page min-h-screen bg-[#0B1120] p-5 text-white md:p-8">
         {/* Header */}
         <header className="mb-8">
           <p className="text-sm font-semibold uppercase tracking-[0.25em] text-blue-400">
@@ -577,8 +580,8 @@ function ClientSubmissions() {
 
         {/* Allocation Modal */}
         {selectedRequest && (
-          <div className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-slate-950/75 p-3 backdrop-blur-sm sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget && !createProjectMutation.isPending) setSelectedRequest(null); }}>
-            <section role="dialog" aria-modal="true" aria-labelledby="allocation-title" className="relative my-auto w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-700 bg-[#111C32] shadow-2xl">
+          <div className="client-allocation-backdrop fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-slate-950/75 p-3 backdrop-blur-sm sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget && !createProjectMutation.isPending) setSelectedRequest(null); }}>
+            <section role="dialog" aria-modal="true" aria-labelledby="allocation-title" className="client-allocation-dialog relative my-auto w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-700 bg-[#111C32] shadow-2xl">
               <header className="flex items-start justify-between border-b border-slate-700/80 p-5 sm:p-6">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-400">Client request allocation</p>
@@ -603,12 +606,19 @@ function ClientSubmissions() {
                 <div>
                   <label id="allocation-manager-label" className="mb-2 block text-sm font-medium text-slate-200">Available Project Manager</label>
                   <div className="relative">
-                    <button ref={managerPickerButtonRef} type="button" aria-labelledby="allocation-manager-label" aria-haspopup="listbox" aria-expanded={managerPickerOpen} onClick={() => setManagerPickerOpen((current) => !current)} disabled={managersLoading || !!managersError || !availableManagers.length} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-left text-sm text-white outline-none transition hover:border-slate-600 focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-60">
+                    <button ref={managerPickerButtonRef} type="button" aria-labelledby="allocation-manager-label" aria-haspopup="listbox" aria-expanded={managerPickerOpen} onClick={() => {
+                      if (managerPickerOpen) {
+                        setManagerPickerOpen(false);
+                      } else {
+                        setManagerPickerPosition(managerPickerPlacement(managerPickerButtonRef.current));
+                        setManagerPickerOpen(true);
+                      }
+                    }} disabled={managersLoading || !!managersError || !availableManagers.length} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-left text-sm text-white outline-none transition hover:border-slate-600 focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-60">
                       <span className={selectedManagerRecord ? "text-white" : "text-slate-400"}>{managersLoading ? "Loading managers…" : managersError ? "Could not load managers" : selectedManagerRecord ? `${selectedManagerRecord.full_name || selectedManagerRecord.email}${selectedManagerRecord.email && selectedManagerRecord.full_name ? ` · ${selectedManagerRecord.email}` : ""}` : availableManagers.length ? "Choose an available manager" : "No Project Managers currently available."}</span>
                       <ChevronDown size={17} className={`shrink-0 text-slate-400 transition-transform ${managerPickerOpen ? "rotate-180" : ""}`} />
                     </button>
                     {managerPickerOpen && managerPickerPosition && createPortal(
-                      <div role="listbox" aria-labelledby="allocation-manager-label" onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); setManagerPickerOpen(false); managerPickerButtonRef.current?.focus(); } }} style={{ position: "fixed", left: managerPickerPosition.left, top: managerPickerPosition.top, width: managerPickerPosition.width, maxHeight: managerPickerPosition.maxHeight, zIndex: 120 }} className="flex flex-col overflow-hidden rounded-xl border border-slate-600 bg-[#0D172A] shadow-[0_24px_70px_rgba(0,0,0,0.7)] ring-1 ring-black/30">
+                      <div role="listbox" aria-labelledby="allocation-manager-label" onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); setManagerPickerOpen(false); managerPickerButtonRef.current?.focus(); } }} style={{ position: "fixed", left: managerPickerPosition.left, top: managerPickerPosition.top, width: managerPickerPosition.width, maxHeight: managerPickerPosition.maxHeight, zIndex: 120, transformOrigin: managerPickerPosition.openAbove ? "bottom center" : "top center" }} className="manager-picker-pop flex flex-col overflow-hidden rounded-xl border border-slate-600 bg-[#0D172A] shadow-[0_24px_70px_rgba(0,0,0,0.7)] ring-1 ring-black/30">
                         <div className="shrink-0 border-b border-slate-700/80 bg-[#0D172A] p-3">
                           <div className="relative">
                             <Search size={15} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />

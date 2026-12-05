@@ -78,6 +78,39 @@ html.light iframe,
 html.light [data-keep-colors] { filter: invert(1) hue-rotate(180deg); }
 html { transition: background-color 0.2s; }
 
+/* Project request workspace: quick, consistent feedback and dark native scroll areas. */
+.client-submissions-page :is(button, a, [role="button"], input, select, textarea) {
+  transition-timing-function: cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+.client-submissions-page :is(.transition, .transition-all, .transition-colors, .transition-transform) {
+  transition-duration: 160ms !important;
+}
+.client-submissions-page,
+.client-submissions-page * {
+  scrollbar-color: #475569 #111c32;
+  scrollbar-width: thin;
+}
+.client-submissions-page *::-webkit-scrollbar,
+.manager-picker-pop::-webkit-scrollbar { width: 8px; height: 8px; }
+.client-submissions-page *::-webkit-scrollbar-track,
+.manager-picker-pop::-webkit-scrollbar-track { border-radius: 999px; background: #111c32; }
+.client-submissions-page *::-webkit-scrollbar-thumb,
+.manager-picker-pop::-webkit-scrollbar-thumb { border: 2px solid #111c32; border-radius: 999px; background: #475569; }
+.client-submissions-page *::-webkit-scrollbar-thumb:hover,
+.manager-picker-pop::-webkit-scrollbar-thumb:hover { background: #64748b; }
+.manager-picker-pop { animation: manager-picker-enter 130ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
+.client-allocation-backdrop { animation: allocation-backdrop-enter 140ms ease-out both; }
+.client-allocation-dialog { animation: allocation-dialog-enter 160ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
+@keyframes manager-picker-enter {
+  from { opacity: 0; transform: translateY(4px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes allocation-backdrop-enter { from { opacity: 0; } to { opacity: 1; } }
+@keyframes allocation-dialog-enter {
+  from { opacity: 0; transform: translateY(8px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 /* Reporting Hierarchy tree: connector lines between parent and children (see pages/shared/ReportingHierarchy.jsx) */
 .qc-tree { --line: rgba(96, 165, 250, 0.45); }
 .qc-tree ul { display: flex; justify-content: center; margin: 0; padding: 26px 0 0; position: relative; list-style: none; }

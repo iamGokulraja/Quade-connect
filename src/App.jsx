@@ -25,7 +25,6 @@ import Documents from "./pages/shared/Documents";
 // Client
 import ClientProjects from "./pages/client/Projects";
 import ClientOverview from "./pages/client/Overview";
-import ClientFiles from "./pages/client/Files";
 
 // Shared work-management pages
 import DailyWorklog from "./pages/worklog/DailyWorklog";
@@ -211,7 +210,7 @@ export default function App() {
           <Route path="/client/profile" element={<MyProfile />} />
           <Route path="/client" element={<ClientOverview />} />
           <Route path="/client/new" element={<ClientProjects startNew />} />
-          <Route path="/client/files" element={<ClientFiles />} />
+          <Route path="/client/files" element={<Navigate to="/client/projects" replace />} />
           <Route path="/client/projects" element={<ClientProjects />} />
         </>)}
 

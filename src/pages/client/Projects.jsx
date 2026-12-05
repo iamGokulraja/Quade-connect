@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, Check, CheckCircle2, Clock3, FileCheck2, FolderKanban, Pencil, Plus, Search, Send, Trash2, UserRound } from "lucide-react";
+import { CalendarDays, Check, CheckCircle2, Clock3, FolderKanban, Pencil, Plus, Search, Send, Trash2, UserRound } from "lucide-react";
 
 import { supabase } from "../../lib/supabaseClient";
 import { fmtDate } from "../../lib/utils";
@@ -194,14 +194,6 @@ function Journey({ status, live }) {
             <div className="rounded-lg bg-[#111C32] py-2"><p className="text-base font-bold text-white">{live.drawings_approved}/{live.drawings_total}</p><p className="text-slate-500">Drawings approved</p></div>
           </div>
           {live.manager && <p className="flex items-center gap-1.5 text-xs text-slate-300"><UserRound size={13} className="text-slate-500" /> Project Manager: <strong className="text-white">{live.manager}</strong></p>}
-          {live.recent?.length > 0 && (
-            <div>
-              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Recently approved</p>
-              <ul className="space-y-1">
-                {live.recent.map((r) => <li key={r.name + r.at} className="flex items-center gap-2 text-xs text-slate-300"><FileCheck2 size={13} className="shrink-0 text-emerald-400" /><span className="min-w-0 flex-1 truncate">{r.name}</span><span className="text-slate-500">{r.revision}</span></li>)}
-              </ul>
-            </div>
-          )}
         </div>
       )}
     </div>

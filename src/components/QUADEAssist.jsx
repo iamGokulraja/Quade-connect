@@ -39,7 +39,7 @@ const TOPICS = [
   {
     match: /document|file|upload|download/i,
     title: "Documents and files",
-    answer: "Open Documents or Files from your menu to browse the files available to your account. Project files may also be available inside a project workspace.",
+    answer: "Open My Projects to follow progress. The project team shares review folders there when they are ready for you.",
     link: /documents|approved files|files/i,
   },
   {

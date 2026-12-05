@@ -20,7 +20,6 @@ import {
   FileSpreadsheet,
   ClipboardList,
   PlusCircle,
-  FileCheck2,
 } from "lucide-react";
 
 const item = (label, to, icon, extra = {}) => ({ label, to, icon, ...extra });
@@ -147,7 +146,6 @@ export const NAV = {
       item("Overview", "/client", LayoutDashboard, { end: true }),
       item("My Projects", "/client/projects", FolderKanban),
       item("New Request", "/client/new", PlusCircle),
-      item("Approved Files", "/client/files", FileCheck2),
     ] },
   ],
 };

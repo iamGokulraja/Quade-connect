@@ -6,6 +6,7 @@ import { fmtDate } from "../../lib/utils";
 import { useMe } from "../../hooks/queries";
 import { dueText, daysUntil, overviewById, useClientOverview, useClientRequests } from "../../hooks/client";
 import { Badge, ErrorBox, Field, Loading, Modal, Page, Priority, btnGhost, btnPrimary, inputCls } from "../../components/ui";
+import ProjectDeliveries from "../../components/project/ProjectDeliveries";
 
 const EMPTY = { name: "", description: "", priority: "medium", start_date: "", due_date: "" };
 
@@ -128,6 +129,7 @@ export default function Projects({ startNew = false }) {
                   <span className="ml-auto text-slate-400">Priority <Priority value={p.priority} /></span>
                 </div>
                 <Journey status={p.status} live={live[p.id]} />
+                {live[p.id]?.project_id && <ProjectDeliveries projectId={live[p.id].project_id} me={me} clientView />}
                 <div className="mt-5 flex gap-2 border-t border-slate-700/60 pt-4">
                   <button onClick={() => openEdit(p)} className={`${btnGhost} !px-3 !py-2 text-xs`}><Pencil size={13} /> Edit</button>
                   <button onClick={() => remove(p)} className="inline-flex items-center gap-2 rounded-lg border border-red-500/40 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/10"><Trash2 size={13} /> Delete</button>

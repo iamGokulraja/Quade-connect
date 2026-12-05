@@ -82,6 +82,7 @@ export default function NotificationBell({ me }) {
   const base = ROLE_BASE[me.role];
   const linkFor = (n) => {
     if (n.type === "client_project_submission") return me.role === "admin" ? `${base}/projects` : null;
+    if (String(n.type || "").startsWith("project_delivery_")) return me.role === "client" ? `${base}/projects` : n.project_id ? `${base}/projects/${n.project_id}?tab=drawings` : `${base}/projects`;
     if (n.src === "leave_notifications") return `${base}/leave`;
     if (n.src === "spotlight_notifications") return `${base}/spotlight`;
     if (n.src === "chat_notifications") return n.conversation_id ? `${base}/chat?c=${n.conversation_id}` : `${base}/chat`;

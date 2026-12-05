@@ -12,6 +12,7 @@ import { personName, usePeople } from "../../hooks/queries";
 import { useQcDrawings, useQcMutations, useQcPdfReviews, useQcPdfs, useQcRevisions } from "../../hooks/qc";
 import { Empty, Field, Loading, Modal, btnGhost, btnPrimary, inputCls } from "../ui";
 import RevisionTimeline from "../qc/RevisionTimeline";
+import ProjectDeliveries from "./ProjectDeliveries";
 import toast from "../../lib/toast";
 
 const FILTERS = [
@@ -102,6 +103,8 @@ export default function ProjectDrawings({ project, me, tasks = [], canUpload = t
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false); }}
       onDrop={(e) => { if (!canUpload) return; e.preventDefault(); setDragging(false); pick(e.dataTransfer.files); }}>
       {err && <p className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">Drawings are not set up in the database yet. Run QUADE_CONNECT_MASTER_MIGRATION.sql, then reload. ({err.message})</p>}
+
+      {["team_lead", "project_manager", "admin"].includes(me.role) && <ProjectDeliveries projectId={project.id} me={me} drawings={drawings} allPdfs={allPdfs} />}
 
       {canUpload && (
         <div className={`mb-5 flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-4 py-6 text-center transition ${dragging ? "border-blue-400 bg-blue-500/10" : "border-slate-700 bg-[#0D172A]"}`}>

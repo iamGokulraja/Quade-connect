@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { Check, ChevronDown, FolderKanban, Search, UserRound } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 
 function ClientSubmissions() {
@@ -13,6 +14,8 @@ function ClientSubmissions() {
 
   const [selectedRequest, setSelectedRequest] = useState(null);
   const [selectedManager, setSelectedManager] = useState("");
+  const [managerPickerOpen, setManagerPickerOpen] = useState(false);
+  const [managerSearch, setManagerSearch] = useState("");
   const [editingProject, setEditingProject] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [message, setMessage] = useState("");
@@ -79,6 +82,40 @@ function ClientSubmissions() {
   // There is no separate availability field in profiles; active Project Managers
   // remain eligible even when they already own projects.
   const availableManagers = managersError ? [] : activeManagers;
+
+  const { data: managerProjects = [], isLoading: managerProjectsLoading, error: managerProjectsError } = useQuery({
+    queryKey: ["admin-manager-workloads"],
+    queryFn: async () => {
+      const pageSize = 500;
+      const rows = [];
+      for (let from = 0; ; from += pageSize) {
+        const { data, error } = await supabase
+          .from("projects")
+          .select("id, name, status, due_date, project_manager_id")
+          .not("project_manager_id", "is", null)
+          .order("name")
+          .range(from, from + pageSize - 1);
+        if (error) throw error;
+        rows.push(...(data || []));
+        if (!data || data.length < pageSize) break;
+      }
+      return rows;
+    },
+  });
+
+  const projectsByManager = managerProjects.reduce((map, project) => {
+    if (!map[project.project_manager_id]) map[project.project_manager_id] = [];
+    map[project.project_manager_id].push(project);
+    return map;
+  }, {});
+  const filteredManagers = availableManagers.filter((manager) => {
+    const search = managerSearch.trim().toLowerCase();
+    if (!search) return true;
+    const name = `${manager.full_name || ""} ${manager.email || ""}`.toLowerCase();
+    const projects = (projectsByManager[manager.id] || []).some((project) => project.name?.toLowerCase().includes(search));
+    return name.includes(search) || projects;
+  });
+  const selectedManagerRecord = availableManagers.find((manager) => manager.id === selectedManager);
 
   // Fetch internal projects and their related details
   const {
@@ -149,6 +186,9 @@ function ClientSubmissions() {
     await Promise.all([
       queryClient.invalidateQueries({
         queryKey: ["admin-internal-projects"],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["admin-manager-workloads"],
       }),
       queryClient.invalidateQueries({
         queryKey: ["converted-client-requests"],
@@ -490,6 +530,8 @@ function ClientSubmissions() {
                           setMessage("");
                           setSelectedRequest(request);
                           setSelectedManager("");
+                          setManagerPickerOpen(false);
+                          setManagerSearch("");
                           setEditingProject(null);
                         }}
                         className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium hover:bg-blue-500"
@@ -530,11 +572,48 @@ function ClientSubmissions() {
                 </div>
 
                 <div>
-                  <label htmlFor="allocation-manager" className="mb-2 block text-sm font-medium text-slate-200">Available Project Manager</label>
-                  <select id="allocation-manager" value={selectedManager} onChange={(event) => setSelectedManager(event.target.value)} disabled={managersLoading || !!managersError || !availableManagers.length} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none transition focus:border-blue-500 disabled:cursor-not-allowed disabled:opacity-60">
-                    <option value="">{managersLoading ? "Loading availability…" : managersError ? "Could not load availability" : availableManagers.length ? "Choose an available manager" : "No Project Managers currently available."}</option>
-                    {availableManagers.map((manager) => <option key={manager.id} value={manager.id}>{manager.full_name || manager.email}{manager.email && manager.full_name ? ` · ${manager.email}` : ""}</option>)}
-                  </select>
+                  <label id="allocation-manager-label" className="mb-2 block text-sm font-medium text-slate-200">Available Project Manager</label>
+                  <div className="relative">
+                    <button type="button" aria-labelledby="allocation-manager-label" aria-haspopup="listbox" aria-expanded={managerPickerOpen} onClick={() => setManagerPickerOpen((current) => !current)} disabled={managersLoading || !!managersError || !availableManagers.length} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-left text-sm text-white outline-none transition hover:border-slate-600 focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-60">
+                      <span className={selectedManagerRecord ? "text-white" : "text-slate-400"}>{managersLoading ? "Loading managers…" : managersError ? "Could not load managers" : selectedManagerRecord ? `${selectedManagerRecord.full_name || selectedManagerRecord.email}${selectedManagerRecord.email && selectedManagerRecord.full_name ? ` · ${selectedManagerRecord.email}` : ""}` : availableManagers.length ? "Choose an available manager" : "No Project Managers currently available."}</span>
+                      <ChevronDown size={17} className={`shrink-0 text-slate-400 transition-transform ${managerPickerOpen ? "rotate-180" : ""}`} />
+                    </button>
+                    {managerPickerOpen && <div role="listbox" aria-labelledby="allocation-manager-label" className="absolute inset-x-0 top-full z-20 mt-2 max-h-[min(54vh,28rem)] overflow-hidden rounded-xl border border-slate-700 bg-[#0D172A] shadow-2xl">
+                      <div className="border-b border-slate-700/80 p-3">
+                        <div className="relative">
+                          <Search size={15} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                          <input value={managerSearch} onChange={(event) => setManagerSearch(event.target.value)} placeholder="Search managers or projects" aria-label="Search managers or projects" className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 pl-9 pr-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-500" />
+                        </div>
+                        <p className="mt-2 text-[11px] text-slate-500">{availableManagers.length} active manager{availableManagers.length === 1 ? "" : "s"} · project workload</p>
+                      </div>
+                      <div className="max-h-[calc(min(54vh,28rem)-5.5rem)] overflow-y-auto p-2">
+                        {managerProjectsLoading && <p className="p-3 text-xs text-slate-400">Loading manager projects…</p>}
+                        {managerProjectsError && <p className="p-3 text-xs text-amber-300">Project workload could not be loaded. You can still choose a manager.</p>}
+                        {!filteredManagers.length && !managersLoading && <p className="p-4 text-center text-sm text-slate-400">{availableManagers.length ? "No managers or projects match your search." : "No Project Managers currently available."}</p>}
+                        {filteredManagers.map((manager) => {
+                          const projects = projectsByManager[manager.id] || [];
+                          const currentProjects = projects.filter((project) => !["completed", "cancelled"].includes(project.status?.toLowerCase()));
+                          return <button key={manager.id} type="button" role="option" aria-selected={selectedManager === manager.id} onClick={() => { setSelectedManager(manager.id); setManagerPickerOpen(false); }} className={`mb-2 w-full rounded-lg border p-3 text-left transition last:mb-0 ${selectedManager === manager.id ? "border-blue-500/60 bg-blue-500/10" : "border-slate-800 bg-slate-900/70 hover:border-slate-600 hover:bg-slate-800/80"}`}>
+                            <div className="flex items-start gap-3">
+                              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-blue-500/10 text-blue-300"><UserRound size={17} aria-hidden="true" /></span>
+                              <span className="min-w-0 flex-1">
+                                <span className="flex items-center gap-2 font-semibold text-white"><span className="truncate">{manager.full_name || manager.email}</span>{selectedManager === manager.id && <Check size={15} className="shrink-0 text-blue-300" aria-hidden="true" />}</span>
+                                {manager.email && manager.full_name && <span className="mt-0.5 block truncate text-xs text-slate-400">{manager.email}</span>}
+                                <span className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+                                  <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-300">Active</span>
+                                  <span className="text-slate-400">{projects.length} total · {currentProjects.length} active project{currentProjects.length === 1 ? "" : "s"}</span>
+                                </span>
+                              </span>
+                            </div>
+                            <span className="mt-3 block border-t border-slate-800 pt-2.5">
+                              <span className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500"><FolderKanban size={12} aria-hidden="true" /> Assigned projects</span>
+                              {managerProjectsLoading ? <span className="text-xs text-slate-500">Loading project details…</span> : managerProjectsError ? <span className="text-xs text-amber-300">Project details unavailable.</span> : projects.length ? <span className="grid gap-1.5">{projects.map((project) => <span key={project.id} className="flex min-w-0 items-center justify-between gap-2 text-xs"><span className="truncate text-slate-300">{project.name}</span><span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] capitalize ${["completed", "cancelled"].includes(project.status?.toLowerCase()) ? "bg-slate-800 text-slate-400" : "bg-blue-500/10 text-blue-300"}`}>{project.status?.replace(/_/g, " ") || "Status unknown"}{project.due_date ? ` · ${project.due_date}` : ""}</span></span>)}</span> : <span className="text-xs text-slate-500">No projects assigned yet.</span>}
+                            </span>
+                          </button>;
+                        })}
+                      </div>
+                    </div>}
+                  </div>
                   {!availableManagers.length && !managersLoading && !managersError && <p className="mt-2 text-xs text-amber-300">No Project Managers currently available.</p>}
                 </div>
                 {message && <p role="alert" className="rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-300">{message}</p>}

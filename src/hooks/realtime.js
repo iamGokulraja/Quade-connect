@@ -5,7 +5,7 @@ import toast from "../lib/toast";
 
 // table -> query keys to refresh. Supabase Realtime only delivers rows the user may read (row level security).
 const WATCH = {
-  projects: ["admin-internal-projects", "project-manager-projects"],
+  projects: ["admin-internal-projects", "admin-manager-workloads", "project-manager-projects"],
   profiles: ["admin-project-managers"],
   tasks: ["tasks", "task-activity"],
   task_boards: ["boards"],

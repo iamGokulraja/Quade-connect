@@ -62,7 +62,7 @@ function ClientSubmissions() {
     isLoading: managersLoading,
     error: managersError,
   } = useQuery({
-    queryKey: ["active-project-managers"],
+    queryKey: ["admin-project-managers"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("profiles")
@@ -75,23 +75,10 @@ function ClientSubmissions() {
     },
   });
 
-  const { data: managerAssignments = [], isLoading: assignmentsLoading, error: assignmentsError } = useQuery({
-    queryKey: ["admin-project-manager-assignments"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("projects")
-        .select("project_manager_id, status")
-        .not("project_manager_id", "is", null);
-      if (error) throw error;
-      return data || [];
-    },
-  });
-
-  const assignedManagerIds = new Set(managerAssignments.filter((row) => !["completed", "cancelled"].includes(row.status?.toLowerCase())).map((row) => row.project_manager_id));
   const activeManagers = managers.filter((manager) => manager.is_active === true);
-  const availableManagers = managersError || assignmentsError
-    ? []
-    : activeManagers.filter((manager) => !assignedManagerIds.has(manager.id));
+  // There is no separate availability field in profiles; active Project Managers
+  // remain eligible even when they already own projects.
+  const availableManagers = managersError ? [] : activeManagers;
 
   // Fetch internal projects and their related details
   const {
@@ -172,9 +159,6 @@ function ClientSubmissions() {
       queryClient.invalidateQueries({
         queryKey: ["project-manager-projects"],
       }),
-      queryClient.invalidateQueries({
-        queryKey: ["admin-project-manager-assignments"],
-      }),
     ]);
   };
 
@@ -196,6 +180,16 @@ function ClientSubmissions() {
       const manager = availableManagers.find((row) => row.id === selectedManager);
       if (!manager) throw new Error("That Project Manager is no longer available. Refresh and choose another manager.");
 
+      const { data: currentManager, error: managerError } = await supabase
+        .from("profiles")
+        .select("id, role, is_active")
+        .eq("id", selectedManager)
+        .maybeSingle();
+      if (managerError) throw managerError;
+      if (!currentManager || currentManager.role !== "project_manager" || currentManager.is_active !== true) {
+        throw new Error("That Project Manager is no longer active. Refresh and choose another manager.");
+      }
+
       const { data: existingProject, error: existingProjectError } = await supabase
         .from("projects")
         .select("id")
@@ -203,15 +197,6 @@ function ClientSubmissions() {
         .limit(1);
       if (existingProjectError) throw existingProjectError;
       if (existingProject?.length) throw new Error("This submission already has an internal project.");
-
-      const { data: existingAssignment, error: assignmentError } = await supabase
-        .from("projects")
-        .select("id, status")
-        .eq("project_manager_id", selectedManager)
-        .not("status", "in", "(completed,cancelled)")
-        .limit(1);
-      if (assignmentError) throw assignmentError;
-      if (existingAssignment?.length) throw new Error("That Project Manager has just been assigned a project. Refresh and choose another manager.");
 
       const {
         data: { user },
@@ -432,9 +417,9 @@ function ClientSubmissions() {
               Available Project Managers
             </p>
             <h2 className="mt-2 text-3xl font-bold text-blue-400">
-              {managersLoading || assignmentsLoading || managersError || assignmentsError ? "—" : availableManagers.length}
+              {managersLoading || managersError ? "—" : availableManagers.length}
             </h2>
-            {(managersError || assignmentsError) && <p className="mt-2 text-xs text-red-300">Availability could not be loaded.</p>}
+            {managersError && <p className="mt-2 text-xs text-red-300">Availability could not be loaded.</p>}
           </div>
         </section>
 
@@ -546,18 +531,18 @@ function ClientSubmissions() {
 
                 <div>
                   <label htmlFor="allocation-manager" className="mb-2 block text-sm font-medium text-slate-200">Available Project Manager</label>
-                  <select id="allocation-manager" value={selectedManager} onChange={(event) => setSelectedManager(event.target.value)} disabled={managersLoading || assignmentsLoading || !!managersError || !!assignmentsError || !availableManagers.length} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none transition focus:border-blue-500 disabled:cursor-not-allowed disabled:opacity-60">
-                    <option value="">{managersLoading || assignmentsLoading ? "Loading availability…" : managersError || assignmentsError ? "Could not load availability" : availableManagers.length ? "Choose an available manager" : "No project managers are currently available"}</option>
+                  <select id="allocation-manager" value={selectedManager} onChange={(event) => setSelectedManager(event.target.value)} disabled={managersLoading || !!managersError || !availableManagers.length} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none transition focus:border-blue-500 disabled:cursor-not-allowed disabled:opacity-60">
+                    <option value="">{managersLoading ? "Loading availability…" : managersError ? "Could not load availability" : availableManagers.length ? "Choose an available manager" : "No Project Managers currently available."}</option>
                     {availableManagers.map((manager) => <option key={manager.id} value={manager.id}>{manager.full_name || manager.email}{manager.email && manager.full_name ? ` · ${manager.email}` : ""}</option>)}
                   </select>
-                  {!availableManagers.length && !managersLoading && !assignmentsLoading && !managersError && !assignmentsError && <p className="mt-2 text-xs text-amber-300">All active Project Managers are assigned or unavailable.</p>}
+                  {!availableManagers.length && !managersLoading && !managersError && <p className="mt-2 text-xs text-amber-300">No Project Managers currently available.</p>}
                 </div>
                 {message && <p role="alert" className="rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-300">{message}</p>}
               </div>
 
               <footer className="flex flex-col-reverse gap-3 border-t border-slate-700/80 p-5 sm:flex-row sm:justify-end sm:p-6">
                 <button type="button" disabled={createProjectMutation.isPending} onClick={() => { setSelectedRequest(null); setSelectedManager(""); }} className="rounded-xl border border-slate-700 px-5 py-3 text-sm font-semibold text-slate-300 hover:bg-white/5 disabled:opacity-50">Cancel</button>
-                <button type="button" disabled={!selectedManager || createProjectMutation.isPending || managersLoading || assignmentsLoading} onClick={() => createProjectMutation.mutate()} className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50">{createProjectMutation.isPending ? "Allocating project…" : "Confirm Allocation"}</button>
+                <button type="button" disabled={!selectedManager || createProjectMutation.isPending || managersLoading || !!managersError} onClick={() => createProjectMutation.mutate()} className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50">{createProjectMutation.isPending ? "Allocating project…" : "Confirm Allocation"}</button>
               </footer>
             </section>
           </div>

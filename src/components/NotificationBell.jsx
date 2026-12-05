@@ -34,11 +34,11 @@ export default function NotificationBell({ me }) {
     },
   });
   const { data: workItems = [], isError: workError } = useQuery({
-    queryKey: ["work-notifications"],
+      queryKey: ["work-notifications", me.id],
     refetchInterval: 60000,
     retry: false,
     queryFn: async () => {
-      const { data, error } = await supabase.from("work_notifications").select("*").order("created_at", { ascending: false }).limit(40);
+      const { data, error } = await supabase.from("work_notifications").select("*").eq("recipient_id", me.id).order("created_at", { ascending: false }).limit(40);
       if (error) throw error;
       return data || [];
     },
@@ -74,13 +74,14 @@ export default function NotificationBell({ me }) {
   const all = [
     ...(isError ? [] : items.map((n) => ({ ...n, src: "leave_notifications", key: "leave-notifications" }))),
     ...(spError ? [] : spItems.map((n) => ({ ...n, src: "spotlight_notifications", key: "spotlight-notifications" }))),
-    ...(workError ? [] : workItems.map((n) => ({ ...n, src: "work_notifications", key: "work-notifications" }))),
+    ...(workError ? [] : workItems.filter((n) => n.type !== "client_project_submission" || me.role === "admin").map((n) => ({ ...n, src: "work_notifications", key: "work-notifications" }))),
     ...(chatError ? [] : chatItems.map((n) => ({ ...n, src: "chat_notifications", key: "chat-notifications" }))),
     ...(qcError ? [] : qcItems.map((n) => ({ ...n, src: "qc_notifications", key: "qc-notifications" }))),
   ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   const unread = all.filter((n) => !n.is_read).length;
   const base = ROLE_BASE[me.role];
   const linkFor = (n) => {
+    if (n.type === "client_project_submission") return me.role === "admin" ? `${base}/projects` : null;
     if (n.src === "leave_notifications") return `${base}/leave`;
     if (n.src === "spotlight_notifications") return `${base}/spotlight`;
     if (n.src === "chat_notifications") return n.conversation_id ? `${base}/chat?c=${n.conversation_id}` : `${base}/chat`;

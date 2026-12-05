@@ -8,6 +8,7 @@ import { ROLE_LABEL } from "../../lib/constants";
 import { convTitle, likeEscape } from "../../lib/chat";
 import toast from "../../lib/toast";
 import { rpc, useConversations, useDirectory } from "../../hooks/chat";
+import { useProjectRooms } from "../../hooks/projectChat";
 import { useChatRuntime } from "../../components/chat/ChatRuntime";
 import ChatAvatar from "../../components/chat/ChatAvatar";
 import ConversationList from "../../components/chat/ConversationList";
@@ -32,8 +33,10 @@ export default function TeamChat() {
   const [modal, setModal] = useState(null);
 
   const convsQ = useConversations(!!me);
+  const projectRoomsQ = useProjectRooms(!!me);
   const { people, map } = useDirectory();
-  const conversations = useMemo(() => convsQ.data || [], [convsQ.data]);
+  const projectRoomIds = useMemo(() => new Set(Object.values(projectRoomsQ.byProject || {})), [projectRoomsQ.byProject]);
+  const conversations = useMemo(() => (convsQ.data || []).filter((c) => !projectRoomIds.has(c.id) && c.group_type !== "project"), [convsQ.data, projectRoomIds]);
   const active = conversations.find((c) => c.id === convId) || null;
 
   useEffect(() => {
@@ -148,7 +151,7 @@ export default function TeamChat() {
             </div>
           ) : tab === "files" ? (
             <p className="p-6 text-center text-xs text-slate-500">Files from all your chats are shown on the right.</p>
-          ) : convsQ.isLoading ? <Loading /> : (
+        ) : convsQ.isLoading || projectRoomsQ.isLoading ? <Loading /> : (
             <ConversationList items={list} activeId={convId} me={me} map={map} online={online} onSelect={open}
               empty={tab === "groups" ? "No groups yet. Create one to chat with your team." : "No direct messages yet. Click New message."} />
           )}

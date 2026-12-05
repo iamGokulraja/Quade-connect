@@ -111,7 +111,7 @@ export const NAV = {
   employee: [
     { title: "Work", items: [
       item("Overview", "/employee", LayoutDashboard, { end: true }),
-      item("My Work & Project Chats", "/employee/work", FolderKanban),
+      item("My Work", "/employee/work", FolderKanban),
       item("Daily Worklog", "/employee/worklog", ClipboardList),
       item("Documents", "/employee/documents", FileText),
     ] },

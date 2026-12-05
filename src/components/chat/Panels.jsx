@@ -12,7 +12,7 @@ export function FilesPanel({ me, map, conversations, conversationId, compact = f
   const [conv, setConv] = useState("all");
   const [q, setQ] = useState("");
   const convs = useMemo(() => Object.fromEntries(conversations.map((c) => [c.id, c])), [conversations]);
-  const rows = data.filter((a) => (conv === "all" || a.conversation_id === conv) && a.file_name.toLowerCase().includes(q.toLowerCase()));
+  const rows = data.filter((a) => convs[a.conversation_id] && (conv === "all" || a.conversation_id === conv) && a.file_name.toLowerCase().includes(q.toLowerCase()));
   const get = (a) => downloadChatFile(a.storage_path, a.file_name).catch((e) => toast.error(e.message));
 
   return (

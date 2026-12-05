@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, FolderKanban, MessageCircle, Plus, Users } from "lucide-react";
-import ProjectChats from "../../components/work/ProjectChats";
 import { useProjectChatUnread } from "../../hooks/projectChat";
 
 import AssignTeams from "./AssignTeams";
@@ -49,13 +48,9 @@ export default function Projects() {
       <div className="mb-5 flex gap-2">
         <button className={tabCls(tab === "projects")} onClick={() => setTab("projects")}>Projects</button>
         <button className={tabCls(tab === "leads")} onClick={() => setTab("leads")}>Team Leads</button>
-        <button className={`${tabCls(tab === "chats")} inline-flex items-center gap-1.5`} onClick={() => setTab("chats")}>
-          <MessageCircle size={14} /> Project Discussion
-          {chatUnread.total > 0 && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">{chatUnread.total > 99 ? "99+" : chatUnread.total}</span>}
-        </button>
       </div>
 
-      {tab === "chats" ? <ProjectChats projects={scope.projects} /> : tab === "leads" ? <MyTeamLeads /> : d.isLoading ? <Loading text="Loading projects..." /> : scope.projects.length === 0 ? (
+      {tab === "leads" ? <MyTeamLeads /> : d.isLoading ? <Loading text="Loading projects..." /> : scope.projects.length === 0 ? (
         <Card><Empty icon={FolderKanban} title="No projects assigned yet" text="Projects assigned to you by Admin will appear here." /></Card>
       ) : (
         <div className="space-y-5">
@@ -109,6 +104,7 @@ export default function Projects() {
                       <p className="mt-1 text-xs text-slate-400">{s.completed} of {s.total} tasks done{s.onHold ? ` · ${s.onHold} blocked` : ""}</p>
                     </div>
                     <button onClick={() => setAssigning(p)} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-blue-700"><Plus size={15} /> Assign Teams</button>
+                    <Link to={`/project-manager/projects/${p.id}?tab=discussion`} className="inline-flex items-center gap-2 rounded-lg border border-slate-600 px-4 py-2.5 text-xs font-semibold text-slate-200 hover:bg-slate-800"><MessageCircle size={14} /> Discussion{chatUnread.perProject[p.id] > 0 ? ` · ${chatUnread.perProject[p.id]}` : ""}</Link>
                     <Link to={`/project-manager/projects/${p.id}`} className="rounded-lg border border-slate-600 px-4 py-2.5 text-xs font-semibold text-slate-200 hover:bg-slate-800">Open workspace</Link>
                   </div>
                 </div>

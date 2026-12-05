@@ -40,7 +40,15 @@ export function useConversations(enabled = true) {
 
 export function useChatUnread(enabled = true) {
   const { data } = useConversations(enabled);
-  return (data || []).reduce((n, c) => n + (c.is_muted ? 0 : c.unread), 0);
+  const projectRooms = useQuery({
+    queryKey: ["chat-project-rooms"],
+    enabled,
+    staleTime: 30 * 1000,
+    retry: false,
+    queryFn: () => rpc("chat_my_project_rooms"),
+  });
+  const projectRoomIds = useMemo(() => new Set((projectRooms.data || []).map((room) => room.conversation_id)), [projectRooms.data]);
+  return (data || []).reduce((n, c) => n + (projectRoomIds.has(c.id) || c.group_type === "project" || c.is_project_room || c.is_muted ? 0 : c.unread), 0);
 }
 
 const MESSAGE_SELECT = "*, chat_attachments(*), chat_message_reactions(user_id, reaction), chat_message_reads(user_id)";

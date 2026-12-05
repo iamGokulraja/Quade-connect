@@ -6,6 +6,7 @@ import { Bell, X } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import { fmtDate, todayStr } from "../lib/utils";
 import { useLeaveRequests } from "../hooks/leave";
+import { useProjectRooms } from "../hooks/projectChat";
 import { ROLE_BASE } from "../lib/constants";
 
 // Notification centre in the sidebar. Leave, Spotlight, Work, Chat, and QC events come from Supabase.
@@ -13,6 +14,7 @@ export default function NotificationBell({ me }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const projectRooms = useProjectRooms(!!me);
   const { data: items = [], isError } = useQuery({
     queryKey: ["leave-notifications"],
     refetchInterval: 60000,
@@ -85,7 +87,11 @@ export default function NotificationBell({ me }) {
     if (String(n.type || "").startsWith("project_delivery_")) return me.role === "client" ? `${base}/projects` : n.project_id ? `${base}/projects/${n.project_id}?tab=drawings` : `${base}/projects`;
     if (n.src === "leave_notifications") return `${base}/leave`;
     if (n.src === "spotlight_notifications") return `${base}/spotlight`;
-    if (n.src === "chat_notifications") return n.conversation_id ? `${base}/chat?c=${n.conversation_id}` : `${base}/chat`;
+    if (n.src === "chat_notifications") {
+      const projectId = Object.entries(projectRooms.byProject || {}).find(([, conversationId]) => conversationId === n.conversation_id)?.[0];
+      if (projectId) return `${base}/projects/${projectId}?tab=discussion`;
+      return n.conversation_id ? `${base}/chat?c=${n.conversation_id}` : `${base}/chat`;
+    }
     const staff = ["project_manager", "team_lead", "employee"].includes(me.role);
     if (n.src === "qc_notifications") {
       if (staff && n.project_id) return `${base}/projects/${n.project_id}?tab=drawings`;

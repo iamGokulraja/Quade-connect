@@ -102,7 +102,7 @@ export function usePeople() {
 }
 
 export const personName = (map, id) =>
-  map?.[id]?.full_name || map?.[id]?.email || (id ? "Unknown user" : "Unassigned");
+  map?.[id]?.full_name || (id ? "Unknown user" : "Unassigned");
 
 // Everything the work-management pages need, with simple derived helpers.
 export function useWorkData() {

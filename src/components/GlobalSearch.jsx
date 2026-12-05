@@ -31,7 +31,7 @@ async function search(me, term) {
   if (projectPage(role, "x")) jobs.push(supabase.from("projects").select("id,name,status").ilike("name", p).limit(LIMIT)
     .then(({ data }) => (data || []).map((r) => ({ key: `p${r.id}`, group: "Projects", icon: FolderKanban, accent: "blue", title: r.name, sub: (r.status || "").replace(/_/g, " "), to: projectPage(role, r.id) }))));
   if (peoplePage(role)) jobs.push(supabase.from("profiles").select("id,full_name,email,role").eq("is_active", true).or(`full_name.ilike.${p},email.ilike.${p}`).limit(LIMIT)
-    .then(({ data }) => (data || []).map((r) => ({ key: `u${r.id}`, group: "People", icon: UserRound, accent: "pink", title: r.full_name || r.email, sub: roleLabel(r.role), to: peoplePage(role) }))));
+    .then(({ data }) => (data || []).map((r) => ({ key: `u${r.id}`, group: "People", icon: UserRound, accent: "pink", title: r.full_name || "Unnamed person", sub: roleLabel(r.role), to: peoplePage(role) }))));
   if (role !== "client" && role !== "hr" && role !== "qc") jobs.push(supabase.from("tasks").select("id,title,project_id,status").ilike("title", p).limit(LIMIT)
     .then(({ data }) => (data || []).map((r) => ({ key: `t${r.id}`, group: "Tasks", icon: CheckSquare, accent: "violet", title: r.title, sub: (r.status || "").replace(/_/g, " "), to: projectPage(role, r.project_id) })).filter((r) => r.to)));
   if (role !== "client") {

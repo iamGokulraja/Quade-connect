@@ -242,7 +242,7 @@ export default function QcDashboard() {
               </select>
               <select className={inputCls} value={fEngineer} onChange={(e) => setFEngineer(e.target.value)}>
                 <option value="">All CAD Engineers</option>
-                {peopleList.filter((u) => ["employee", "team_lead"].includes(u.role)).map((u) => <option key={u.id} value={u.id}>{u.full_name || u.email}</option>)}
+                {peopleList.filter((u) => ["employee", "team_lead"].includes(u.role)).map((u) => <option key={u.id} value={u.id}>{u.full_name || "Unnamed user"}</option>)}
               </select>
               <button onClick={() => { setFProject(""); setFGrade(""); setFStatus(""); setFEngineer(""); setSearch(""); }} className={btnGhost}>
                 Reset All Filters

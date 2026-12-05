@@ -80,8 +80,7 @@ function ClientSubmissions() {
           *,
           client:profiles!client_project_requests_created_by_fkey (
             id,
-            full_name,
-            email
+            full_name
           )
         `)
         .order("created_at", { ascending: false });
@@ -101,7 +100,7 @@ function ClientSubmissions() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("profiles")
-        .select("id, full_name, email, is_active")
+        .select("id, full_name, is_active")
         .eq("role", "project_manager")
         .order("full_name");
 
@@ -143,7 +142,7 @@ function ClientSubmissions() {
   const filteredManagers = availableManagers.filter((manager) => {
     const search = managerSearch.trim().toLowerCase();
     if (!search) return true;
-    const name = `${manager.full_name || ""} ${manager.email || ""}`.toLowerCase();
+    const name = (manager.full_name || "").toLowerCase();
     const projects = (projectsByManager[manager.id] || []).some((project) => project.name?.toLowerCase().includes(search));
     return name.includes(search) || projects;
   });
@@ -169,7 +168,7 @@ function ClientSubmissions() {
 
       const { data: profiles, error: profileError } = await supabase
         .from("profiles")
-        .select("id, full_name, email");
+        .select("id, full_name");
 
       if (profileError) throw profileError;
 
@@ -180,8 +179,7 @@ function ClientSubmissions() {
           name,
           client:profiles!client_project_requests_created_by_fkey (
             id,
-            full_name,
-            email
+            full_name
           )
         `);
 
@@ -537,9 +535,6 @@ function ClientSubmissions() {
                         Client: {request.client?.full_name || "Unknown"}
                       </p>
 
-                      <p className="mt-1 text-xs text-slate-500">
-                        {request.client?.email || ""}
-                      </p>
 
                       <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-400">
                         <span>Priority: {request.priority}</span>
@@ -596,7 +591,6 @@ function ClientSubmissions() {
                   <h3 className="text-lg font-semibold text-white">{selectedRequest.name}</h3>
                   <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
                     <p><span className="text-slate-500">Client</span><br /><span className="text-slate-200">{selectedRequest.client?.full_name || "Unknown"}</span></p>
-                    <p><span className="text-slate-500">Client email</span><br /><span className="break-all text-slate-200">{selectedRequest.client?.email || "Not provided"}</span></p>
                     <p><span className="text-slate-500">Priority</span><br /><span className="capitalize text-slate-200">{selectedRequest.priority || "Not set"}</span></p>
                     <p><span className="text-slate-500">Due date</span><br /><span className="text-slate-200">{selectedRequest.due_date || "Not specified"}</span></p>
                   </div>
@@ -614,7 +608,7 @@ function ClientSubmissions() {
                         setManagerPickerOpen(true);
                       }
                     }} disabled={managersLoading || !!managersError || !availableManagers.length} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-left text-sm text-white outline-none transition hover:border-slate-600 focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-60">
-                      <span className={selectedManagerRecord ? "text-white" : "text-slate-400"}>{managersLoading ? "Loading managers…" : managersError ? "Could not load managers" : selectedManagerRecord ? `${selectedManagerRecord.full_name || selectedManagerRecord.email}${selectedManagerRecord.email && selectedManagerRecord.full_name ? ` · ${selectedManagerRecord.email}` : ""}` : availableManagers.length ? "Choose an available manager" : "No Project Managers currently available."}</span>
+                      <span className={selectedManagerRecord ? "text-white" : "text-slate-400"}>{managersLoading ? "Loading managers…" : managersError ? "Could not load managers" : selectedManagerRecord ? selectedManagerRecord.full_name || "Unnamed Project Manager" : availableManagers.length ? "Choose an available manager" : "No Project Managers currently available."}</span>
                       <ChevronDown size={17} className={`shrink-0 text-slate-400 transition-transform ${managerPickerOpen ? "rotate-180" : ""}`} />
                     </button>
                     {managerPickerOpen && managerPickerPosition && createPortal(
@@ -637,8 +631,7 @@ function ClientSubmissions() {
                               <div className="flex items-start gap-3">
                                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-blue-500/10 text-blue-300"><UserRound size={17} aria-hidden="true" /></span>
                                 <span className="min-w-0 flex-1">
-                                  <span className="flex items-center gap-2 font-semibold text-white"><span className="truncate">{manager.full_name || manager.email}</span>{selectedManager === manager.id && <Check size={15} className="shrink-0 text-blue-300" aria-hidden="true" />}</span>
-                                  {manager.email && manager.full_name && <span className="mt-0.5 block truncate text-xs text-slate-400">{manager.email}</span>}
+                                  <span className="flex items-center gap-2 font-semibold text-white"><span className="truncate">{manager.full_name || "Unnamed Project Manager"}</span>{selectedManager === manager.id && <Check size={15} className="shrink-0 text-blue-300" aria-hidden="true" />}</span>
                                   <span className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
                                     <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-300">Active</span>
                                     <span className="text-slate-400">{projects.length} total · {currentProjects.length} active project{currentProjects.length === 1 ? "" : "s"}</span>
@@ -735,17 +728,11 @@ function ClientSubmissions() {
                         <p className="text-slate-200">
                           {project.submission?.client?.full_name || "Unknown"}
                         </p>
-                        <p className="mt-1 text-xs text-slate-500">
-                          {project.submission?.client?.email || ""}
-                        </p>
                       </td>
 
                       <td className="p-4">
                         <p className="text-slate-200">
                           {project.manager?.full_name || "Not assigned"}
-                        </p>
-                        <p className="mt-1 text-xs text-slate-500">
-                          {project.manager?.email || ""}
                         </p>
                       </td>
 
@@ -888,7 +875,7 @@ function ClientSubmissions() {
                         value={manager.id}
                         disabled={!manager.is_active}
                       >
-                        {manager.full_name || manager.email}
+                        {manager.full_name || "Unnamed Project Manager"}
                         {!manager.is_active ? " (Inactive)" : ""}
                       </option>
                     ))}

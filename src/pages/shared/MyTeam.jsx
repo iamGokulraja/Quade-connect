@@ -57,7 +57,6 @@ export default function MyTeam() {
                           <tr>
                             <td className="px-5 py-3 font-medium text-white">
                               {personName(d.people, id)}
-                              <p className="text-xs font-normal text-slate-500">{d.people[id]?.email}</p>
                             </td>
                             <td className="px-5 py-3"><Badge status={d.people[id]?.is_active === false ? "cancelled" : "present"} label={d.people[id]?.is_active === false ? "Inactive" : "Active"} /></td>
                             <td className="px-5 py-3 text-slate-300">{open.length}</td>

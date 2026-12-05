@@ -213,7 +213,7 @@ export default function Onboarding() {
       <Screen>
         <CheckCircle2 size={56} className="text-emerald-400" />
         <h1 className="text-2xl font-bold">You are all set{f.full_name ? `, ${f.full_name.split(" ")[0]}` : ""}!</h1>
-        <p className="max-w-md text-sm text-slate-300">Your profile and password are saved. From now on sign in with <strong className="text-white">{profile?.email || session?.user?.email}</strong> and the password you just created.</p>
+        <p className="max-w-md text-sm text-slate-300">Your profile and password are saved. From now on, sign in with your work email and the password you just created.</p>
         {done.photoNote && <p className="max-w-md text-xs text-amber-300">{done.photoNote}</p>}
         <button onClick={() => navigate(ROLE_HOME[done.role] || "/login", { replace: true })} className="rounded-xl bg-blue-600 px-6 py-3 font-semibold hover:bg-blue-500">Open QUADE Connect</button>
       </Screen>
@@ -238,16 +238,13 @@ export default function Onboarding() {
           <p className="text-[11px] font-bold uppercase tracking-[0.25em] text-blue-300">QUADE Connect</p>
           <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Welcome! Let&rsquo;s set up your profile</h1>
           <p className="mt-2 text-sm text-slate-300">
-            You were invited as <strong className="text-white">{ROLE_LABEL[profile.role] || profile.role}</strong> with <strong className="text-white">{profile.email}</strong>.
-            Fill in your details and choose a password. It takes about 3 minutes. Fields marked * are required.
+            You were invited as <strong className="text-white">{ROLE_LABEL[profile.role] || profile.role}</strong>. Fill in your details and choose a password. It takes about 3 minutes. Fields marked * are required.
           </p>
         </header>
 
         {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200"><AlertCircle size={16} className="mt-0.5 shrink-0" />{error}</div>}
 
         <Section icon={KeyRound} title="Your login" hint="You will sign in with your e-mail and this password.">
-          <Field label="E-mail (cannot be changed)"><input className={`${inputCls} opacity-70`} value={profile.email || ""} readOnly /></Field>
-          <div />
           <Field label="Create password *">
             <div className="relative">
               <input required type={show ? "text" : "password"} minLength={8} autoComplete="new-password" className={`${inputCls} !pr-10`} placeholder="At least 8 characters" {...input("password")} />

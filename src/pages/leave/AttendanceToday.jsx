@@ -44,7 +44,7 @@ export default function AttendanceToday() {
                 const a = byPerson[p.id];
                 return (
                   <tr key={p.id}>
-                    <td className="px-5 py-3 text-white">{p.full_name || p.email}</td>
+                    <td className="px-5 py-3 text-white">{p.full_name || "Unnamed person"}</td>
                     <td className="px-5 py-3 text-slate-300">{fmtTime(a?.check_in)}</td>
                     <td className="px-5 py-3"><Place text={a?.check_in_location} lat={a?.check_in_lat} lng={a?.check_in_lng} /></td>
                     <td className="px-5 py-3 text-slate-300">{fmtTime(a?.check_out)}</td>

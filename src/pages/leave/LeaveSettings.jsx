@@ -108,11 +108,11 @@ function PairEditor({ title, subtitle, table, aKey, bKey, aLabel, bLabel, run })
   }).data || [];
   const [a, setA] = useState("");
   const [b, setB] = useState("");
-  const name = (id) => staff.find((p) => p.id === id)?.full_name || staff.find((p) => p.id === id)?.email || "Unknown";
+  const name = (id) => staff.find((p) => p.id === id)?.full_name || "Unknown person";
   const options = (
     <>
       <option value="">Select...</option>
-      {staff.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email} ({p.role.replace("_", " ")})</option>)}
+      {staff.map((p) => <option key={p.id} value={p.id}>{p.full_name || "Unnamed person"} ({p.role.replace("_", " ")})</option>)}
     </>
   );
   return (
@@ -166,7 +166,7 @@ function StaffRow({ p, isAdmin, run }) {
   const [v, setV] = useState({ code: p.employee_code || "", dept: p.department || "", desig: p.designation || "", hrm: !!p.is_hr_manager });
   return (
     <tr>
-      <td className="px-4 py-2 text-white">{p.full_name || p.email}</td>
+      <td className="px-4 py-2 text-white">{p.full_name || "Unnamed person"}</td>
       <td className="px-4 py-2 capitalize text-slate-400">{p.role.replace("_", " ")}</td>
       <td className="px-4 py-2"><input className={`${inputCls} w-28`} value={v.code} onChange={(e) => setV({ ...v, code: e.target.value })} /></td>
       <td className="px-4 py-2"><input className={`${inputCls} w-36`} value={v.dept} onChange={(e) => setV({ ...v, dept: e.target.value })} /></td>

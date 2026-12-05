@@ -161,7 +161,7 @@ export default function QcProjects() {
             <Field label="QC User">
               <select className={inputCls} required value={qcUserId} onChange={(e) => setQcUserId(e.target.value)}>
                 <option value="">Select QC user...</option>
-                {qcUsers.map((u) => <option key={u.id} value={u.id}>{u.full_name || u.email} ({u.role})</option>)}
+                {qcUsers.map((u) => <option key={u.id} value={u.id}>{u.full_name || "Unnamed user"} ({u.role})</option>)}
               </select>
             </Field>
             <Field label="QC Responsibility Role">

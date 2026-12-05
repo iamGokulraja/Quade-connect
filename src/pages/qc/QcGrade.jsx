@@ -55,7 +55,7 @@ export default function QcGrade() {
 
   const depts = [...new Set(staff.map((s) => s.department).filter(Boolean))].sort();
   const filtered = rows.filter(({ s, projectIds, g }) =>
-    (!search || `${s.full_name} ${s.email} ${s.employee_code || ""}`.toLowerCase().includes(search.toLowerCase())) &&
+    (!search || `${s.full_name || ""} ${s.employee_code || ""}`.toLowerCase().includes(search.toLowerCase())) &&
     (!fRole || s.role === fRole) && (!fProject || projectIds.includes(fProject)) && (!fDept || s.department === fDept) &&
     (!fGrade || (fGrade === "none" ? !g : g?.grade === fGrade)));
 
@@ -111,7 +111,7 @@ export default function QcGrade() {
           {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
         </select>
         <div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, email or employee ID" className={`${inputCls} !w-60 !pl-9`} /></div>
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name or employee ID" className={`${inputCls} !w-60 !pl-9`} /></div>
         <select className={sel} value={fRole} onChange={(e) => setFRole(e.target.value)}><option value="">Employees &amp; Team Leads</option><option value="employee">Employees</option><option value="team_lead">Team Leads</option></select>
         <select className={sel} value={fProject} onChange={(e) => setFProject(e.target.value)}><option value="">Any project</option>{d.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <select className={sel} value={fDept} onChange={(e) => setFDept(e.target.value)}><option value="">All departments</option>{depts.map((x) => <option key={x}>{x}</option>)}</select>
@@ -130,7 +130,7 @@ export default function QcGrade() {
                 <tbody className="divide-y divide-slate-700/50">
                   {filtered.map((r) => (
                     <tr key={r.s.id} className="hover:bg-blue-500/[0.05]">
-                      <td className="px-4 py-3 font-semibold text-white">{r.s.full_name || r.s.email}</td>
+                      <td className="px-4 py-3 font-semibold text-white">{r.s.full_name || "Unnamed user"}</td>
                       <td className="px-4 py-3 text-slate-400">{r.s.employee_code || "—"}</td>
                       <td className="px-4 py-3 text-slate-300 capitalize">{label(r.s.role)}</td>
                       <td className="max-w-[220px] truncate px-4 py-3 text-slate-300" title={r.projectIds.map((id) => projectName[id]).join(", ")}>{r.projectIds.length ? r.projectIds.map((id) => projectName[id]).filter(Boolean).join(", ") : <span className="text-slate-500">No project</span>}</td>

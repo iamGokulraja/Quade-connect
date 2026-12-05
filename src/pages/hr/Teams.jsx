@@ -59,7 +59,7 @@ function Teams() {
 
         supabase
           .from("profiles")
-          .select("id, full_name, email, role, is_active")
+          .select("id, full_name, role, is_active")
           .in("role", ["team_lead", "employee"])
           .eq("is_active", true)
           .order("full_name"),
@@ -540,9 +540,6 @@ function Teams() {
                             <p className="truncate text-sm font-semibold text-slate-900">
                               {lead?.full_name || "Profile unavailable"}
                             </p>
-                            <p className="truncate text-xs text-slate-500">
-                              {lead?.email || ""}
-                            </p>
                           </div>
                         </div>
                       </div>
@@ -687,7 +684,7 @@ function Teams() {
                         )
                         .map((lead) => (
                           <option key={lead.id} value={lead.id}>
-                            {lead.full_name} — {lead.email}
+                            {lead.full_name || "Unnamed Team Lead"}
                           </option>
                         ))}
                     </select>
@@ -744,9 +741,6 @@ function Teams() {
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-sm font-semibold text-slate-900">
                                 {employee.full_name}
-                              </p>
-                              <p className="truncate text-xs text-slate-500">
-                                {employee.email}
                               </p>
                             </div>
 

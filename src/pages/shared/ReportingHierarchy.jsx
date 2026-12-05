@@ -18,7 +18,7 @@ const ROLE_TONE = {
   team_lead: "from-cyan-500 to-sky-600",
   employee: "from-slate-500 to-slate-600",
 };
-const first = (p) => p?.full_name || p?.email || "Unnamed";
+const first = (p) => p?.full_name || "Unnamed";
 
 function Dot({ person, size = 28 }) {
   return (
@@ -32,7 +32,6 @@ function Dot({ person, size = 28 }) {
 function Chip({ person, drag, dim, onStart, onEnd, onMove, hint }) {
   return (
     <div draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", person.id); onStart(); }} onDragEnd={onEnd}
-      title={person.email || ""}
       className={`group flex cursor-grab items-center gap-2 rounded-xl border bg-[#0D172A] px-2 py-1.5 text-left active:cursor-grabbing ${drag ? "opacity-40" : ""} ${dim ? "opacity-30" : ""} border-slate-700 hover:border-blue-500/60`}>
       <GripVertical size={14} className="shrink-0 text-slate-600 group-hover:text-slate-400" />
       <Dot person={person} />
@@ -104,7 +103,7 @@ export default function ReportingHierarchy() {
   const leadlessIds = new Set(leadless.map((t) => t.id));
 
   const q = query.trim().toLowerCase();
-  const matches = (p) => !q || first(p).toLowerCase().includes(q) || (p.email || "").toLowerCase().includes(q);
+  const matches = (p) => !q || first(p).toLowerCase().includes(q);
   const dimmed = (p) => !!q && !matches(p);
 
   const teamName = (id) => teams.find((t) => t.id === id)?.name || "No team";

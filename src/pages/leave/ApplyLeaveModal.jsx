@@ -62,7 +62,7 @@ export default function ApplyLeaveModal({ me, onClose }) {
   };
 
   const info = [
-    ["Employee", me.full_name || me.email],
+    ["Employee", me.full_name || "You"],
     ["Employee ID", mine?.employee_code || "Not set"],
     ["Department", mine?.department || "Not set"],
     ["Designation", mine?.designation || "Not set"],

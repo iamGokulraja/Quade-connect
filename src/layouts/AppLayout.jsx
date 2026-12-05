@@ -43,7 +43,7 @@ export default function AppLayout() {
   // Follow the theme saved in the profile (a new device starts from the browser's own choice until this loads).
   useEffect(() => { if (profile?.theme) applyTheme(profile.theme); }, [profile?.theme]);
 
-  const name = profile?.full_name || me?.full_name || me?.email || "User";
+  const name = profile?.full_name || me?.full_name || "User";
 
   useEffect(() => {
     if (!mobileNavOpen) return undefined;

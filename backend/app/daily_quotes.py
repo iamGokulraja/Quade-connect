@@ -1,6 +1,7 @@
 """Cached DummyJSON quote pool and trusted fallback content for daily assignments."""
 import asyncio
 import random
+import re
 import time
 from typing import Any
 
@@ -11,25 +12,40 @@ QUOTE_CACHE_SECONDS = 6 * 60 * 60
 # Authored for the application so fallback attribution stays accurate when the
 # external quote service is unavailable.
 FALLBACK_QUOTES = [
-    ("fallback-01", "Small, steady steps create meaningful progress.", "QUADE Connect"),
-    ("fallback-02", "Every finished task began with a decision to start.", "QUADE Connect"),
-    ("fallback-03", "Good work grows through care, patience, and practice.", "QUADE Connect"),
-    ("fallback-04", "A clear next step can turn a difficult day around.", "QUADE Connect"),
-    ("fallback-05", "Progress is built one thoughtful action at a time.", "QUADE Connect"),
-    ("fallback-06", "Consistency makes room for excellent work.", "QUADE Connect"),
-    ("fallback-07", "Bring curiosity to the challenge in front of you.", "QUADE Connect"),
-    ("fallback-08", "Your effort today is part of what you build tomorrow.", "QUADE Connect"),
-    ("fallback-09", "Good teams make hard things easier to do well.", "QUADE Connect"),
-    ("fallback-10", "Focus on what you can improve, then take the next step.", "QUADE Connect"),
-    ("fallback-11", "Thoughtful work leaves things better than it found them.", "QUADE Connect"),
-    ("fallback-12", "A little progress is still progress worth keeping.", "QUADE Connect"),
-    ("fallback-13", "Make today useful, and let tomorrow build on it.", "QUADE Connect"),
-    ("fallback-14", "Ask a good question, learn what you can, and keep moving.", "QUADE Connect"),
-    ("fallback-15", "The quality of your work reflects the care you give it.", "QUADE Connect"),
-    ("fallback-16", "Challenges are easier when you meet them one step at a time.", "QUADE Connect"),
-    ("fallback-17", "Reliable progress is a powerful kind of achievement.", "QUADE Connect"),
-    ("fallback-18", "Give your attention to the work that matters most.", "QUADE Connect"),
+    ("fallback-01", "Keep going. You are making progress.", "QUADE Connect"),
+    ("fallback-02", "You can do more than you think.", "QUADE Connect"),
+    ("fallback-03", "Small steps lead to big results.", "QUADE Connect"),
+    ("fallback-04", "Start today. Learn as you go.", "QUADE Connect"),
+    ("fallback-05", "Good work starts with a clear plan.", "QUADE Connect"),
+    ("fallback-06", "Mistakes help us learn and grow.", "QUADE Connect"),
+    ("fallback-07", "A strong team can do more together.", "QUADE Connect"),
+    ("fallback-08", "Be kind, work hard, and keep learning.", "QUADE Connect"),
+    ("fallback-09", "Your effort matters. Keep trying.", "QUADE Connect"),
+    ("fallback-10", "Every day is a chance to improve.", "QUADE Connect"),
+    ("fallback-11", "Listen well. Share ideas. Help your team.", "QUADE Connect"),
+    ("fallback-12", "One good idea can make a difference.", "QUADE Connect"),
+    ("fallback-13", "Focus on the next step.", "QUADE Connect"),
+    ("fallback-14", "Do your best, one task at a time.", "QUADE Connect"),
+    ("fallback-15", "Your hard work will help you grow.", "QUADE Connect"),
+    ("fallback-16", "Ask questions. Stay curious. Keep growing.", "QUADE Connect"),
+    ("fallback-17", "Together, we can solve hard problems.", "QUADE Connect"),
+    ("fallback-18", "Bring a positive attitude to today.", "QUADE Connect"),
 ]
+
+MAX_SIMPLE_QUOTE_WORDS = 16
+COMPLEX_WORDS = {
+    "achievement", "achieve", "ambition", "circumstance", "consistency", "determination",
+    "excellence", "extraordinary", "imagination", "innovation", "inspiration", "opportunity",
+    "perseverance", "possibility", "responsibility", "significance", "transformation",
+}
+
+
+def is_simple_quote(text: str) -> bool:
+    """Keep quotes short and avoid obviously long or difficult words."""
+    words = re.findall(r"[A-Za-z]+(?:'[A-Za-z]+)?", text)
+    if not words or len(words) > MAX_SIMPLE_QUOTE_WORDS:
+        return False
+    return not any(word.lower() in COMPLEX_WORDS or len(word) > 12 for word in words)
 
 _quote_cache: list[dict[str, Any]] = []
 _quote_cache_expires = 0.0
@@ -57,6 +73,7 @@ async def get_quote_pool(client: httpx.AsyncClient) -> tuple[list[dict[str, Any]
                 and isinstance(row.get("id"), (int, str))
                 and isinstance(row.get("quote"), str) and row["quote"].strip()
                 and isinstance(row.get("author"), str) and row["author"].strip()
+                and is_simple_quote(row["quote"].strip())
             ]
             if not quotes:
                 raise ValueError("The quote API returned no usable quotes.")

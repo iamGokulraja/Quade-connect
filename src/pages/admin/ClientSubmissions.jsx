@@ -1,5 +1,5 @@
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   useMutation,
   useQuery,
@@ -16,6 +16,20 @@ function ClientSubmissions() {
   const [editingProject, setEditingProject] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    if (!selectedRequest) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setSelectedRequest(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [selectedRequest]);
 
   // Fetch client submissions
   const {
@@ -46,6 +60,7 @@ function ClientSubmissions() {
   const {
     data: managers = [],
     isLoading: managersLoading,
+    error: managersError,
   } = useQuery({
     queryKey: ["active-project-managers"],
     queryFn: async () => {
@@ -59,6 +74,24 @@ function ClientSubmissions() {
       return data || [];
     },
   });
+
+  const { data: managerAssignments = [], isLoading: assignmentsLoading, error: assignmentsError } = useQuery({
+    queryKey: ["admin-project-manager-assignments"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("projects")
+        .select("project_manager_id, status")
+        .not("project_manager_id", "is", null);
+      if (error) throw error;
+      return data || [];
+    },
+  });
+
+  const assignedManagerIds = new Set(managerAssignments.filter((row) => !["completed", "cancelled"].includes(row.status?.toLowerCase())).map((row) => row.project_manager_id));
+  const activeManagers = managers.filter((manager) => manager.is_active === true);
+  const availableManagers = managersError || assignmentsError
+    ? []
+    : activeManagers.filter((manager) => !assignedManagerIds.has(manager.id));
 
   // Fetch internal projects and their related details
   const {
@@ -139,6 +172,9 @@ function ClientSubmissions() {
       queryClient.invalidateQueries({
         queryKey: ["project-manager-projects"],
       }),
+      queryClient.invalidateQueries({
+        queryKey: ["admin-project-manager-assignments"],
+      }),
     ]);
   };
 
@@ -156,6 +192,26 @@ function ClientSubmissions() {
       if (isConverted(selectedRequest.id)) {
         throw new Error("This submission has already been converted.");
       }
+
+      const manager = availableManagers.find((row) => row.id === selectedManager);
+      if (!manager) throw new Error("That Project Manager is no longer available. Refresh and choose another manager.");
+
+      const { data: existingProject, error: existingProjectError } = await supabase
+        .from("projects")
+        .select("id")
+        .eq("source_request_id", selectedRequest.id)
+        .limit(1);
+      if (existingProjectError) throw existingProjectError;
+      if (existingProject?.length) throw new Error("This submission already has an internal project.");
+
+      const { data: existingAssignment, error: assignmentError } = await supabase
+        .from("projects")
+        .select("id, status")
+        .eq("project_manager_id", selectedManager)
+        .not("status", "in", "(completed,cancelled)")
+        .limit(1);
+      if (assignmentError) throw assignmentError;
+      if (existingAssignment?.length) throw new Error("That Project Manager has just been assigned a project. Refresh and choose another manager.");
 
       const {
         data: { user },
@@ -234,7 +290,7 @@ function ClientSubmissions() {
     },
 
     onError: (error) => {
-      setMessage(error.message);
+      setMessage(error.code === "23505" ? "This submission or Project Manager was just allocated. Refresh the page and try again." : error.message);
     },
   });
 
@@ -333,7 +389,7 @@ function ClientSubmissions() {
         )}
 
         {/* Summary Cards */}
-        <section className="mb-7 grid grid-cols-1 gap-4 md:grid-cols-3">
+        <section className="mb-7 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
             <p className="text-sm text-slate-400">
               Client Submissions
@@ -365,12 +421,20 @@ function ClientSubmissions() {
           </button>
 
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+            <p className="text-sm text-slate-400">Total Project Managers</p>
+            <h2 className="mt-2 text-3xl font-bold text-white">
+              {managersLoading || managersError ? "—" : managers.length}
+            </h2>
+          </div>
+
+          <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
             <p className="text-sm text-slate-400">
               Available Project Managers
             </p>
             <h2 className="mt-2 text-3xl font-bold text-blue-400">
-              {managers.filter((manager) => manager.is_active).length}
+              {managersLoading || assignmentsLoading || managersError || assignmentsError ? "—" : availableManagers.length}
             </h2>
+            {(managersError || assignmentsError) && <p className="mt-2 text-xs text-red-300">Availability could not be loaded.</p>}
           </div>
         </section>
 
@@ -455,63 +519,48 @@ function ClientSubmissions() {
           )}
         </section>
 
-        {/* Create Internal Project Form */}
+        {/* Allocation Modal */}
         {selectedRequest && (
-          <section className="mt-7 rounded-xl border border-blue-500/30 bg-slate-900 p-6">
-            <h2 className="text-xl font-semibold">
-              Create Internal Project
-            </h2>
+          <div className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-slate-950/75 p-3 backdrop-blur-sm sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget && !createProjectMutation.isPending) setSelectedRequest(null); }}>
+            <section role="dialog" aria-modal="true" aria-labelledby="allocation-title" className="relative my-auto w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-700 bg-[#111C32] shadow-2xl">
+              <header className="flex items-start justify-between border-b border-slate-700/80 p-5 sm:p-6">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-400">Client request allocation</p>
+                  <h2 id="allocation-title" className="mt-1 text-xl font-bold text-white">Select Project Manager</h2>
+                  <p className="mt-1 text-sm text-slate-400">Review the request and assign an available manager.</p>
+                </div>
+                <button type="button" aria-label="Close allocation dialog" disabled={createProjectMutation.isPending} onClick={() => setSelectedRequest(null)} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-700 text-slate-300 hover:bg-white/5 hover:text-white disabled:opacity-50">×</button>
+              </header>
 
-            <p className="mt-2 text-sm text-slate-400">
-              Project: {selectedRequest.name}
-            </p>
+              <div className="max-h-[65vh] space-y-5 overflow-y-auto p-5 sm:p-6">
+                <div className="rounded-xl border border-slate-700 bg-slate-950/50 p-4">
+                  <h3 className="text-lg font-semibold text-white">{selectedRequest.name}</h3>
+                  <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                    <p><span className="text-slate-500">Client</span><br /><span className="text-slate-200">{selectedRequest.client?.full_name || "Unknown"}</span></p>
+                    <p><span className="text-slate-500">Client email</span><br /><span className="break-all text-slate-200">{selectedRequest.client?.email || "Not provided"}</span></p>
+                    <p><span className="text-slate-500">Priority</span><br /><span className="capitalize text-slate-200">{selectedRequest.priority || "Not set"}</span></p>
+                    <p><span className="text-slate-500">Due date</span><br /><span className="text-slate-200">{selectedRequest.due_date || "Not specified"}</span></p>
+                  </div>
+                  {selectedRequest.description && <p className="mt-4 border-t border-slate-800 pt-3 text-sm leading-relaxed text-slate-300"><span className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Project description</span>{selectedRequest.description}</p>}
+                </div>
 
-            <label className="mb-2 mt-6 block text-sm font-medium">
-              Assign Project Manager
-            </label>
+                <div>
+                  <label htmlFor="allocation-manager" className="mb-2 block text-sm font-medium text-slate-200">Available Project Manager</label>
+                  <select id="allocation-manager" value={selectedManager} onChange={(event) => setSelectedManager(event.target.value)} disabled={managersLoading || assignmentsLoading || !!managersError || !!assignmentsError || !availableManagers.length} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none transition focus:border-blue-500 disabled:cursor-not-allowed disabled:opacity-60">
+                    <option value="">{managersLoading || assignmentsLoading ? "Loading availability…" : managersError || assignmentsError ? "Could not load availability" : availableManagers.length ? "Choose an available manager" : "No project managers are currently available"}</option>
+                    {availableManagers.map((manager) => <option key={manager.id} value={manager.id}>{manager.full_name || manager.email}{manager.email && manager.full_name ? ` · ${manager.email}` : ""}</option>)}
+                  </select>
+                  {!availableManagers.length && !managersLoading && !assignmentsLoading && !managersError && !assignmentsError && <p className="mt-2 text-xs text-amber-300">All active Project Managers are assigned or unavailable.</p>}
+                </div>
+                {message && <p role="alert" className="rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-300">{message}</p>}
+              </div>
 
-            <select
-              value={selectedManager}
-              onChange={(e) => setSelectedManager(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-white"
-              disabled={managersLoading}
-            >
-              <option value="">Select a Project Manager</option>
-
-              {managers
-                .filter((manager) => manager.is_active)
-                .map((manager) => (
-                  <option key={manager.id} value={manager.id}>
-                    {manager.full_name || manager.email}
-                  </option>
-                ))}
-            </select>
-
-            <div className="mt-6 flex flex-wrap gap-3">
-              <button
-                onClick={() => createProjectMutation.mutate()}
-                disabled={
-                  !selectedManager ||
-                  createProjectMutation.isPending
-                }
-                className="rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold disabled:opacity-50"
-              >
-                {createProjectMutation.isPending
-                  ? "Creating..."
-                  : "Create & Assign Project"}
-              </button>
-
-              <button
-                onClick={() => {
-                  setSelectedRequest(null);
-                  setSelectedManager("");
-                }}
-                className="rounded-lg border border-slate-700 px-5 py-3 text-sm"
-              >
-                Cancel
-              </button>
-            </div>
-          </section>
+              <footer className="flex flex-col-reverse gap-3 border-t border-slate-700/80 p-5 sm:flex-row sm:justify-end sm:p-6">
+                <button type="button" disabled={createProjectMutation.isPending} onClick={() => { setSelectedRequest(null); setSelectedManager(""); }} className="rounded-xl border border-slate-700 px-5 py-3 text-sm font-semibold text-slate-300 hover:bg-white/5 disabled:opacity-50">Cancel</button>
+                <button type="button" disabled={!selectedManager || createProjectMutation.isPending || managersLoading || assignmentsLoading} onClick={() => createProjectMutation.mutate()} className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50">{createProjectMutation.isPending ? "Allocating project…" : "Confirm Allocation"}</button>
+              </footer>
+            </section>
+          </div>
         )}
 
         {/* Internal Projects */}
